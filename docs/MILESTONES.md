@@ -1,0 +1,103 @@
+# Milestones
+
+Work top to bottom, one milestone per hand-off. Check each box only after
+verifying it yourself — unit tests via `npm test`, behavior via a browser
+preview on the listed `?demo=…` URLs (no microphone needed; that's the point).
+Real-mic and real-iPad checks are marked **[human]** — leave those unchecked
+and tell Dad they're ready to try.
+
+## M0 — Scaffold, pitch math, PitchSource + demo routing, Tuner ✅
+
+- [x] `npm run dev`, `npm test`, and `npm run build` all pass with zero errors
+- [x] Unit tests green: hz↔midi round-trips, `noteName` (letters + solfège),
+      `centsOffFolded` (+1250→+50, −80→−80, +620→−580, octaves→0, range),
+      smoother (spike rejection, dropout hold, reset-after-gap)
+- [x] `/?demo=sweep` — tuner shows note name + cents needle sweeping A3→A4;
+      em-dash idle state during the scripted 2 s silences
+- [x] `/?demo=scale` — note names step C4 → C5
+- [x] Without `?demo` — Start screen renders; zero console errors either way
+- [ ] **[human]** Desktop Chrome with a real mic: humming shows a stable,
+      non-flickering note; silence shows the idle state, not garbage
+
+## M1 — Highway + comet (Playground), real-mic polish, SynthPitchSource
+
+Build `highway/HighwayRenderer.ts` (plain TS class, owns the one rAF loop) +
+`highway/HighwayCanvas.tsx` (mounts once, hands over the ref), the Playground
+screen, `pitch/SynthPitchSource.ts`, and `RotateOverlay` (portrait → friendly
+"turn your iPad sideways 🔄"). Geometry and rendering discipline: SPEC §Highway.
+
+- [ ] `/?demo=scale` draws lane guides with note names and a right-to-left
+      trace forming a clear staircase; the trace holds exactly on grid lines
+- [ ] Scripted silence produces a **gap** in the trace — no interpolated line
+- [ ] `/?demo=synth` logs `expected vs detected` per note through the REAL
+      analyser+pitchy path; all within ±10 cents, clarity > 0.9
+- [ ] Window resize/rotate keeps the canvas crisp
+      (`canvas.width === Math.round(clientWidth × min(dpr, 2))` via console)
+- [ ] Hide the tab 5 s and return: clean pause/resume, no time-jump teleport
+- [ ] 60 s demo run: zero console errors; frame deltas stay ~16–17 ms
+- [ ] Zero React re-renders per frame (React DevTools highlight-updates)
+- [ ] Comet sparkles when holding a steady note ~1 s
+
+## M2 — Copy Cat (echo mode)
+
+Build `engine/echoEngine.ts` (pure reducer; states
+`idle → playTone → guardGap → listening → celebrate | encourage`),
+`audio/tones.ts`, the Echo screen with progress ring + level pools.
+Reactive fake behaviors already exist in `FakePitchSource` — wire `getTarget`.
+
+- [ ] Reducer unit tests: full state walk; cumulative-hold semantics
+      (dropouts pause, never reset); no scoring while tone plays or in guardGap;
+      MAX_RETRIES → gentle success
+- [ ] `/?demo=echo-perfect` completes a 5-note round hands-off with celebration
+- [ ] `/?demo=echo-flat80` shows the "little higher ⌃" hint; DOM audit: no
+      red hues, none of wrong/miss/fail anywhere
+- [ ] `/?demo=echo-octaveUp` succeeds (octave-agnostic end-to-end)
+- [ ] `/?demo=echo-wanderThenLock` succeeds within the window (realistic kid)
+- [ ] `/?demo=echo-silent` never shows failure UI; gently replays after the window
+- [ ] **[human]** Real mic: sing back a tone on speakers (no headphones) —
+      tone is not picked up as singing (guard gap works)
+
+## M3 — Melody mode + Results
+
+Build `engine/melodyEngine.ts` + `engine/scoring.ts` (+ tests),
+`exercises/{types,builtins}.ts`, count-in ticks, "Listen first" pass,
+Melody + Results screens.
+
+- [ ] Twinkle bars' x/width match startBeat/durationBeats at bpm
+      (spot-check two notes' pixel math via console)
+- [ ] `/?demo=melody-perfect` → 3 stars; `/?demo=melody-wobbly` (±80-cent
+      jitter) → ≥1 star
+- [ ] Unit test: 0 stars unreachable when any voiced frames exist
+- [ ] Bars light progressively under the now-marker; passed bars stay lit
+- [ ] Results: stars + per-note coverage, encouraging copy; Sing Again /
+      Pick Another both navigate
+- [ ] Scoring unit tests: onset grace excluded, gold/silver thresholds,
+      star thresholds, folded (octave-agnostic) hits counted
+
+## M4 — Settings, transpose, delight
+
+Settings screen (range preset + manual nudge, tone volume, octave-agnostic,
+letters↔solfège, sound on/off) persisted to localStorage (STORAGE_KEY,
+try/catch, typed defaults); `engine/transpose.ts`; canvas-confetti celebration;
+polish pass.
+
+- [ ] Settings persist across reload; garbage written to the storage key →
+      falls back to defaults without crashing
+- [ ] `transposeToRange` unit tests (shifts into range; 0-shift when fitting)
+- [ ] Confetti fires without frame-time degradation
+- [ ] Full-app audits in demo mode: no red-family computed styles on any
+      screen; no negative words in any user-facing string
+- [ ] Layout at 1024×768 and 1280×800; all tap targets ≥ 44 px
+
+## M5 — iPad-ready deploy
+
+GitHub Pages via Actions (static build; `base` is already `./`),
+apple-touch-icon, Wake Lock (feature-detected, iOS 16.4+), suspend/resume
+overlay (SPEC iOS rule 4), Dad's iPad test script in README.
+
+- [ ] `npm run build` output serves correctly from a subpath (Pages)
+- [ ] Actions workflow builds + deploys on push to main
+- [ ] Responsive emulation pass at iPad landscape (1180×820) and iPhone
+      landscape (844×390)
+- [ ] **[human]** On a real iPad over HTTPS: tap Start → mic prompt appears →
+      allow → Playground responds to voice → one Copy Cat round on speakers

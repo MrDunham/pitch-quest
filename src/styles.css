@@ -1,0 +1,193 @@
+:root {
+  --bg: #0e1230;
+  --panel: #171c3f;
+  --grid: #262c58;
+  --text: #eef1ff;
+  --muted: #8891c9;
+  --trace: #58e6ff;
+  --glow: #ffd75e;
+  --accent: #8b7bff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: radial-gradient(120% 120% at 50% 0%, #1a2050 0%, var(--bg) 60%);
+  color: var(--text);
+  font-family: ui-rounded, "SF Pro Rounded", Quicksand, Comfortaa, system-ui, sans-serif;
+  touch-action: manipulation; /* no double-tap zoom on iPad */
+  -webkit-user-select: none;
+  user-select: none;
+  overflow: hidden;
+}
+
+.screen {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}
+
+h1 {
+  font-size: clamp(2.2rem, 6vw, 4rem);
+  margin: 0;
+  letter-spacing: 0.02em;
+  background: linear-gradient(90deg, var(--trace), var(--accent), var(--glow));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+h2 {
+  margin: 0;
+  font-size: clamp(1.5rem, 4vw, 2.2rem);
+}
+
+.home-art {
+  font-size: clamp(3rem, 10vw, 6rem);
+}
+
+.tagline {
+  color: var(--muted);
+  font-size: 1.2rem;
+  margin: 0;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin: 0;
+}
+
+.big-btn {
+  font: inherit;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #0b0e24;
+  background: linear-gradient(135deg, var(--trace), var(--accent));
+  border: none;
+  border-radius: 999px;
+  padding: 18px 44px;
+  min-height: 44px;
+  cursor: pointer;
+  box-shadow: 0 8px 32px rgba(88, 230, 255, 0.35);
+}
+
+.big-btn:active {
+  transform: scale(0.97);
+}
+
+.ghost-btn {
+  font: inherit;
+  font-size: 1rem;
+  color: var(--muted);
+  background: none;
+  border: 2px solid var(--grid);
+  border-radius: 999px;
+  padding: 10px 24px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.corner-btn {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+}
+
+/* ── Tuner ─────────────────────────────────────────────────────────────── */
+
+.tuner-note {
+  display: flex;
+  align-items: baseline;
+  line-height: 1;
+}
+
+.tuner-pc {
+  font-size: clamp(6rem, 22vw, 11rem);
+  font-weight: 800;
+}
+
+.tuner-oct {
+  font-size: clamp(2rem, 7vw, 3.5rem);
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.tuner-hz {
+  color: var(--muted);
+  font-size: 1.1rem;
+  min-height: 1.4em;
+}
+
+.dial {
+  position: relative;
+  width: min(560px, 82vw);
+  height: 56px;
+  background: var(--panel);
+  border-radius: 999px;
+}
+
+.dial-center {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  transform: translateX(-50%);
+  background: var(--grid);
+  border-radius: 2px;
+}
+
+.needle {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 10px;
+  border-radius: 6px;
+  background: var(--trace);
+  transform: translateX(-50%);
+  transition: opacity 120ms;
+  box-shadow: 0 0 10px var(--trace);
+}
+
+.dial.in-tune {
+  box-shadow:
+    inset 0 0 24px rgba(255, 215, 94, 0.45),
+    0 0 18px rgba(255, 215, 94, 0.35);
+}
+
+.dial.in-tune .needle {
+  background: var(--glow);
+  box-shadow: 0 0 14px var(--glow);
+}
+
+.dial-labels {
+  display: flex;
+  justify-content: space-between;
+  width: min(560px, 82vw);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.debug-hud {
+  position: fixed;
+  left: 10px;
+  bottom: 8px;
+  font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--muted);
+  opacity: 0.85;
+}
