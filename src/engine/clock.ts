@@ -32,7 +32,8 @@ export function resetGameClock(): void {
   lastRafMs = null;
 }
 
-function resetFrameBookkeeping(): void {
+/** Discards elapsed wall time before the next visible engine frame. */
+export function resetFrameBookkeeping(): void {
   lastRafMs = null;
 }
 

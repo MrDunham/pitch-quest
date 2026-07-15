@@ -114,13 +114,14 @@ export function Melody({ exercise, getSource, player, onExit, onComplete, autoBe
   }, [beginPass, clearAuto, publish]);
 
   useEffect(() => {
-    loadMelodyRuntime(exercise);
+    loadMelodyRuntime(exercise, settingsRef.current.noteStyle);
     projectMelodyRuntime(stateRef.current, getGameTimeMs(), settingsRef.current.octaveAgnostic);
     if (autoBegin) { void beginSource(true); void player.prepare(); }
     return () => { generation.current++; clearAuto(); player.stopReference(); resetMelodyRuntime(); };
-  }, [autoBegin, beginSource, clearAuto, exercise, player]);
+  }, [autoBegin, beginSource, clearAuto, exercise, player, settings.noteStyle]);
 
   useFrameLoop((rafNowMs) => {
+    if (runtime.status !== "running") return;
     const gameTimeMs = advance(rafNowMs);
     pullPitchFrame(gameTimeMs);
     const event = tick.current;

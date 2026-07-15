@@ -1,6 +1,7 @@
 import { FFT_SIZE } from "../config";
 import { AnalyserPitchReader } from "./AnalyserPitchReader";
 import type { PitchReading, PitchSource } from "./PitchSource";
+import { deviceSession } from "../platform/deviceSession";
 
 export type MicErrorKind = "denied" | "notfound" | "other";
 
@@ -18,6 +19,7 @@ export class MicPitchSource implements PitchSource {
   private reader: AnalyserPitchReader | null = null;
   private generation = 0;
   private starting: Promise<void> | null = null;
+  private unregisterContext: (() => void) | null = null;
 
   async start(): Promise<void> {
     if (this.starting) return this.starting;
@@ -55,6 +57,7 @@ export class MicPitchSource implements PitchSource {
       this.stream = stream;
       const ctx = new AudioContext();
       this.ctx = ctx;
+      this.unregisterContext = deviceSession.registerContext(ctx, "source");
       await ctx.resume();
       if (generation !== this.generation) return;
 
@@ -84,6 +87,8 @@ export class MicPitchSource implements PitchSource {
     // Must fully release the mic or the iPad's orange in-use dot stays lit.
     this.stream?.getTracks().forEach((t) => t.stop());
     this.sourceNode?.disconnect();
+    this.unregisterContext?.();
+    this.unregisterContext = null;
     void this.ctx?.close().catch(() => {});
     this.stream = null;
     this.sourceNode = null;

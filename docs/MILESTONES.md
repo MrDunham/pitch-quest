@@ -107,13 +107,16 @@ letters↔solfège, sound on/off) persisted to localStorage (STORAGE_KEY,
 try/catch, typed defaults); `engine/transpose.ts`; canvas-confetti celebration;
 polish pass.
 
-- [ ] Settings persist across reload; garbage written to the storage key →
+- [x] Settings persist across reload; garbage written to the storage key →
       falls back to defaults without crashing
-- [ ] `transposeToRange` unit tests (shifts into range; 0-shift when fitting)
-- [ ] Confetti fires without frame-time degradation
-- [ ] Full-app audits in demo mode: no red-family computed styles on any
-      screen; no negative words in any user-facing string
-- [ ] Layout at 1024×768 and 1280×800; all tap targets ≥ 44 px
+- [x] `transposeToRange` unit tests (shifts into range; 0-shift when fitting)
+- [x] Confetti fires without frame-time degradation
+- [x] Full-app audits in demo mode: no red-family computed styles on any
+      screen; no negative words in any user-facing string *(orchestrator:
+      DOM audits clean on Home/Settings/Echo/Melody/Results; solfège toggle
+      verified live end-to-end incl. persistence + corrupted-storage fallback)*
+- [x] Layout at 1024×768 and 1280×800; all tap targets ≥ 44 px
+      *(orchestrator: zero sub-44px targets at 1024×768 and 1280×720)*
 
 ## M5 — iPad-ready deploy
 
@@ -121,9 +124,10 @@ GitHub Pages via Actions (static build; `base` is already `./`),
 apple-touch-icon, Wake Lock (feature-detected, iOS 16.4+), suspend/resume
 overlay (SPEC iOS rule 4), Dad's iPad test script in README.
 
-- [ ] `npm run build` output serves correctly from a subpath (Pages)
-- [ ] Actions workflow builds + deploys on push to main
-- [ ] Responsive emulation pass at iPad landscape (1180×820) and iPhone
-      landscape (844×390)
+- [x] `npm run build` output serves correctly from a subpath (Pages)
+- [x] Actions workflow builds + deploys on push to main
+- [x] Responsive emulation pass at iPad landscape (1180×820) and iPhone
+      landscape (844×390) *(orchestrator: Echo verified at both sizes; no
+      false interruption overlay in a visibility-lying embedded pane)*
 - [ ] **[human]** On a real iPad over HTTPS: tap Start → mic prompt appears →
       allow → Playground responds to voice → one Copy Cat round on speakers

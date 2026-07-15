@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AUTO_BEGIN_TIMEOUT_MS } from "../config";
 import { advance } from "../engine/clock";
-import { pullPitchFrame, setPitchSource, startPitchSource, stopPitchSource } from "../engine/runtime";
+import { pullPitchFrame, runtime, setPitchSource, startPitchSource, stopPitchSource } from "../engine/runtime";
 import { HighwayCanvas } from "../highway/HighwayCanvas";
 import { classifyMicError, type MicErrorKind } from "../pitch/MicPitchSource";
 import type { PitchSource } from "../pitch/PitchSource";
 import { useFrameLoop } from "../useFrameLoop";
 import { RotateOverlay } from "./RotateOverlay";
+import type { MidiRange } from "../engine/transpose";
 
 type PlaygroundStatus = "idle" | "starting" | "running" | "denied" | "unavailable" | "error";
 
@@ -31,11 +32,13 @@ export function Playground({
   getSource,
   onExit,
   autoBegin = false,
+  range,
 }: {
   getSource: () => PitchSource | null;
   onExit: () => void;
   /** Demo sources may start here; App owns real-mic startup and teardown. */
   autoBegin?: boolean;
+  range?: MidiRange;
 }) {
   const sourceRef = useRef<PitchSource | null>(getSource());
   const beginGeneration = useRef(0);
@@ -87,13 +90,14 @@ export function Playground({
   }, [autoBegin, begin, clearAutoBeginTimeout]);
 
   useFrameLoop((rafNowMs) => {
+    if (runtime.status !== "running") return;
     const gameTimeMs = advance(rafNowMs);
     pullPitchFrame(gameTimeMs);
   }, status === "running");
 
   return (
     <main className="playground-screen">
-      <HighwayCanvas />
+      <HighwayCanvas range={range} />
       <div className="playground-controls">
         <button className="ghost-btn corner-btn" onClick={onExit}>
           ‹ Home

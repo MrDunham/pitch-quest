@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TonePlayer } from "./audio/tones";
 import { createPitchSource, parseDemoParams, type DemoConfig } from "./demo";
-import { getEchoTargetMidi, getMelodyTargetMidi, runtime, setPitchSource, startPitchSource, stopPitchSource } from "./engine/runtime";
+import { getEchoTargetMidi, getMelodyTargetMidi, pausePitchSource, resumePitchSource, runtime, setPitchSource, startPitchSource, stopPitchSource } from "./engine/runtime";
 import { classifyMicError, MicPitchSource, type MicErrorKind } from "./pitch/MicPitchSource";
 import type { PitchSource } from "./pitch/PitchSource";
 import { Home } from "./screens/Home";
@@ -12,11 +12,17 @@ import { Tuner } from "./screens/Tuner";
 import { Songs } from "./screens/Songs";
 import { Melody } from "./screens/Melody";
 import { Results } from "./screens/Results";
+import { Settings } from "./screens/Settings";
 import { BUILTIN_EXERCISES } from "./exercises/builtins";
 import type { Exercise } from "./exercises/types";
 import type { MelodyResult } from "./engine/melodyEngine";
+import { transposeToRange } from "./engine/transpose";
+import { KID_RANGE } from "./config";
+import { useStore } from "./store";
+import { deviceSession } from "./platform/deviceSession";
+import { ResumeOverlay } from "./screens/ResumeOverlay";
 
-type Screen = "home" | "playground" | "echo" | "tuner" | "micgate" | "songs" | "melody" | "results";
+type Screen = "home" | "playground" | "echo" | "tuner" | "micgate" | "songs" | "melody" | "results" | "settings";
 
 export function initialExerciseForDemo(demo: Pick<DemoConfig, "experience">): Exercise {
   return demo.experience === "melody"
@@ -24,19 +30,28 @@ export function initialExerciseForDemo(demo: Pick<DemoConfig, "experience">): Ex
     : BUILTIN_EXERCISES[0];
 }
 
+export function singerRangeForDemo(demo: Pick<DemoConfig, "experience">, settings: { minMidi: number; maxMidi: number }) {
+  return demo.experience === "melody" || demo.experience === "echo" || demo.experience === "playground" ? KID_RANGE : settings;
+}
+
 export default function App() {
   const demo = useMemo(() => parseDemoParams(), []);
+  const settings = useStore((state) => state.settings);
   const sourceRef = useRef<PitchSource | null>(demo.behavior ? createPitchSource(demo.behavior, () => getMelodyTargetMidi() ?? getEchoTargetMidi(), demo.options) : null);
   const tonePlayerRef = useRef(new TonePlayer());
   const sourceGeneration = useRef(0);
   const requestedDestination = useRef<"playground" | "echo" | "melody">("playground");
   const [screen, setScreen] = useState<Screen>(
-    demo.experience === "tuner" ? "tuner" : demo.experience === "echo" ? "echo" : demo.experience === "melody" ? "melody" : demo.experience === "playground" ? "playground" : "home",
+    demo.experience === "settings" ? "settings" : demo.experience === "tuner" ? "tuner" : demo.experience === "echo" ? "echo" : demo.experience === "melody" ? "melody" : demo.experience === "playground" ? "playground" : "home",
   );
   const [micError, setMicError] = useState<MicErrorKind>("other");
   const [selectedExercise, setSelectedExercise] = useState<Exercise>(() => initialExerciseForDemo(demo));
   const [result, setResult] = useState<MelodyResult | null>(null);
   const [melodyRun, setMelodyRun] = useState(0);
+  const [audioInterrupted, setAudioInterrupted] = useState(deviceSession.snapshot.interrupted);
+  // Demos deliberately stay Kid-range deterministic, independent of persisted settings.
+  const singerRange = singerRangeForDemo(demo, { minMidi: settings.rangeMinMidi, maxMidi: settings.rangeMaxMidi });
+  const playableExercise = useMemo(() => transposeToRange(selectedExercise, singerRange), [selectedExercise, singerRange.minMidi, singerRange.maxMidi]);
 
   function stopOwnedSource(): void {
     sourceGeneration.current++;
@@ -60,6 +75,19 @@ export default function App() {
       tonePlayerRef.current.close();
     };
   }, []);
+
+  useEffect(() => deviceSession.subscribe(() => {
+    const interrupted = deviceSession.snapshot.interrupted;
+    if (interrupted) pausePitchSource();
+    setAudioInterrupted(interrupted);
+  }), []);
+
+  async function resumeSinging(): Promise<void> {
+    if (await deviceSession.resume()) {
+      resumePitchSource();
+      setAudioInterrupted(false);
+    }
+  }
 
   async function startWithMic(destination: "playground" | "echo" | "melody" = requestedDestination.current) {
     requestedDestination.current = destination;
@@ -131,24 +159,25 @@ export default function App() {
     else void startWithMic("melody");
   }
 
+  let screenNode: JSX.Element;
   if (screen === "micgate") {
-    return <MicGate kind={micError} onRetry={() => void startWithMic()} onDemo={() => void startWithoutMic()} />;
+    screenNode = <MicGate kind={micError} onRetry={() => void startWithMic()} onDemo={() => void startWithoutMic()} />;
+  } else if (screen === "settings") {
+    screenNode = <Settings onExit={() => setScreen("home")} />;
+  } else if (screen === "tuner") {
+    screenNode = <Tuner getSource={() => sourceRef.current} debug={demo.debug} onExit={goHome} />;
+  } else if (screen === "playground") {
+    screenNode = <Playground getSource={() => sourceRef.current} onExit={goHome} autoBegin={demo.behavior != null} range={demo.behavior != null ? KID_RANGE : undefined} />;
+  } else if (screen === "echo") {
+    screenNode = <Echo getSource={() => sourceRef.current} player={tonePlayerRef.current} onExit={goHome} autoBegin={demo.behavior != null} demoRound={demo.experience === "echo"} range={demo.behavior != null ? KID_RANGE : undefined} />;
+  } else if (screen === "songs") {
+    screenNode = <Songs onExit={goHome} onSelect={selectExercise} />;
+  } else if (screen === "melody") {
+    screenNode = <Melody key={melodyRun} exercise={playableExercise} getSource={() => sourceRef.current} player={tonePlayerRef.current} autoBegin={demo.experience === "melody"} onExit={goHome} onComplete={(nextResult) => { setResult(nextResult); setScreen("results"); }} />;
+  } else if (screen === "results" && result) {
+    screenNode = <Results result={result} exercise={playableExercise} onAgain={() => { setMelodyRun((run) => run + 1); setScreen("melody"); }} onPickAnother={() => setScreen("songs")} />;
+  } else {
+    screenNode = <Home onStart={(destination) => void startWithMic(destination)} onSongs={() => setScreen("songs")} onSettings={() => setScreen("settings")} />;
   }
-  if (screen === "tuner") {
-    return <Tuner getSource={() => sourceRef.current} debug={demo.debug} onExit={goHome} />;
-  }
-  if (screen === "playground") {
-    return <Playground getSource={() => sourceRef.current} onExit={goHome} autoBegin={demo.behavior != null} />;
-  }
-  if (screen === "echo") {
-    return <Echo getSource={() => sourceRef.current} player={tonePlayerRef.current} onExit={goHome} autoBegin={demo.behavior != null} demoRound={demo.experience === "echo"} />;
-  }
-  if (screen === "songs") return <Songs onExit={goHome} onSelect={selectExercise} />;
-  if (screen === "melody") {
-    return <Melody key={melodyRun} exercise={selectedExercise} getSource={() => sourceRef.current} player={tonePlayerRef.current} autoBegin={demo.experience === "melody"} onExit={goHome} onComplete={(nextResult) => { setResult(nextResult); setScreen("results"); }} />;
-  }
-  if (screen === "results" && result) {
-    return <Results result={result} exercise={selectedExercise} onAgain={() => { setMelodyRun((run) => run + 1); setScreen("melody"); }} onPickAnother={() => setScreen("songs")} />;
-  }
-  return <Home onStart={(destination) => void startWithMic(destination)} onSongs={() => setScreen("songs")} />;
+  return <>{screenNode}{audioInterrupted && <ResumeOverlay onResume={() => void resumeSinging()} />}</>;
 }

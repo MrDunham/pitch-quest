@@ -5,7 +5,7 @@ import { SynthPitchSource } from "./pitch/SynthPitchSource";
 import { MELODY_WOBBLY_DRIFT_CENTS, MELODY_WOBBLY_DRIFT_HZ } from "./config";
 
 export type DemoMode = FakeBehavior | "synth";
-export type DemoExperience = "playground" | "echo" | "melody" | "tuner";
+export type DemoExperience = "playground" | "echo" | "melody" | "tuner" | "settings";
 
 export interface DemoConfig {
   /** null = normal app (real microphone flow). */
@@ -38,6 +38,7 @@ export function parseDemoParams(search: string = window.location.search): DemoCo
   const raw = params.get("demo");
   const tuner = params.get("tuner") === "1";
   if (raw == null) return { experience: tuner ? "tuner" : null, behavior: null, debug };
+  if (raw === "settings") return { experience: "settings", behavior: null, debug };
   if (raw === "synth") return { experience: tuner ? "tuner" : "playground", behavior: "synth", debug };
   if (raw === "melody-perfect" || raw === "melody-wobbly") {
     return {

@@ -39,3 +39,10 @@ check boxes as acceptance criteria are verified.
   reducer and scoring (tested), built-in exercises, count-in/listen/sing flow,
   runtime highway bars, Results, picker, and deterministic Melody demos are
   implemented. See `docs/MILESTONES.md` for browser checks still to run.
+- **M4 code complete, pending browser verification**: Settings persistence and
+  validation, singer-range transposition/highway bounds, note-style wiring,
+  event-token confetti, and focused unit tests are implemented. See
+  `docs/MILESTONES.md` for the remaining visual audit and layout checks.
+- **M5 code complete, pending external Pages/iPad verification**: local Pages
+  workflow, touch icon/meta, relative build assets, source-session Wake Lock,
+  interruption recovery overlay, and deployment/iPad README are implemented.

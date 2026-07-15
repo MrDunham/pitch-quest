@@ -46,6 +46,8 @@ import {
   timeToHighwayX,
   type HighwayBounds,
 } from "./geometry";
+import { highwayBoundsForRange } from "./geometry";
+import { noteName, type NoteStyle } from "../pitch/math";
 
 /** The non-React owner of one crisp, pause-aware pitch highway canvas. */
 export class HighwayRenderer {
@@ -80,6 +82,9 @@ export class HighwayRenderer {
   private labels: string[] = [];
   private melodyRangeToken = -1;
   private usingMelodyBounds = false;
+  private singerMinMidi = 60;
+  private singerMaxMidi = 72;
+  private noteStyle: NoteStyle = "letters";
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -127,13 +132,25 @@ export class HighwayRenderer {
     this.width = rect.width;
     this.height = rect.height;
     this.nowX = this.width * NOW_X_FRAC;
-    this.applyBounds(HIGHWAY_MIN_MIDI, HIGHWAY_MAX_MIDI);
+    this.applySingerBounds();
     // The next frame must restore the melody's exercise-specific range after
     // this default reset (for example after a device rotation).
     this.usingMelodyBounds = false;
     this.melodyRangeToken = -1;
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
+
+  setSingerRange(minMidi: number, maxMidi: number): void {
+    this.singerMinMidi = minMidi;
+    this.singerMaxMidi = maxMidi;
+    if (!this.usingMelodyBounds) this.applySingerBounds();
+  }
+
+  setNoteStyle(noteStyle: NoteStyle): void {
+    if (this.noteStyle === noteStyle) return;
+    this.noteStyle = noteStyle;
+    this.applyBounds(this.bounds.minMidi, this.bounds.maxMidi);
+  }
 
   destroy(): void {
     this.stop();
@@ -347,8 +364,13 @@ export class HighwayRenderer {
     this.bounds = { minMidi, maxMidi, top: HIGHWAY_VERTICAL_PADDING_PX, bottom: this.height - HIGHWAY_VERTICAL_PADDING_PX };
     this.labels = [];
     for (let midi = minMidi; midi <= maxMidi; midi++) {
-      if (midi % 12 === 0) this.labels[midi] = `C${Math.floor(midi / 12) - 1}`;
+      if (midi % 12 === 0) this.labels[midi] = noteName(midi, this.noteStyle);
     }
+  }
+
+  private applySingerBounds(): void {
+    const bounds = highwayBoundsForRange({ minMidi: this.singerMinMidi, maxMidi: this.singerMaxMidi });
+    this.applyBounds(bounds.minMidi, bounds.maxMidi);
   }
 
   private updateBoundsForRuntime(melody: Readonly<MelodyRuntimeSnapshot>): void {
@@ -360,7 +382,7 @@ export class HighwayRenderer {
       }
     } else if (this.usingMelodyBounds) {
       this.usingMelodyBounds = false;
-      this.applyBounds(HIGHWAY_MIN_MIDI, HIGHWAY_MAX_MIDI);
+      this.applySingerBounds();
     }
   }
 

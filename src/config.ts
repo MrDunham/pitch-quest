@@ -60,8 +60,11 @@ export const PX_PER_SEC = 110;
 export const NOW_X_FRAC = 0.25;
 export const TRACE_SECONDS = 5;
 export const DT_CLAMP_MS = 50; // frame-time clamp: hiccups become slow-motion, never teleports
-export const HIGHWAY_MIN_MIDI = 56; // kid range C4–C5, padded four semitones
+// Legacy initial values only; operational highway bounds derive from singer range.
+export const HIGHWAY_MIN_MIDI = 56;
 export const HIGHWAY_MAX_MIDI = 76;
+export const HIGHWAY_RANGE_PADDING_SEMITONES = 4;
+export const HIGHWAY_MIN_SPAN_SEMITONES = 12;
 export const HIGHWAY_VERTICAL_PADDING_PX = 32;
 export const HIGHWAY_TRACE_CAPACITY = 512;
 export const HIGHWAY_TRACE_SAMPLE_MS = 16;
@@ -109,6 +112,13 @@ export const SYNTH_SCHEDULE_AHEAD_MS = 12_000;
 // Vocal ranges (MIDI)
 export const KID_RANGE = { minMidi: 60, maxMidi: 72 }; // ~C4–C5
 export const GROWNUP_RANGE = { minMidi: 45, maxMidi: 57 }; // ~A2–A3
+export const RANGE_CLAMP_MIN_MIDI = 36;
+export const RANGE_CLAMP_MAX_MIDI = 84;
+export const RANGE_MIN_SPAN_SEMITONES = 12;
+export const RANGE_STEP_SEMITONES = 1;
+export const TONE_VOLUME_MIN = 0;
+export const TONE_VOLUME_MAX = 1;
+export const TONE_VOLUME_STEP = 0.05;
 
 // Colors — product rule: NO RED anywhere in this app.
 export const COLORS = {
@@ -126,5 +136,11 @@ export const COLORS = {
   targetNeutralFill: "#6873ad",
   accent: "#8b7bff",
 } as const;
+
+export const CONFETTI_PARTICLE_COUNT = 90;
+export const CONFETTI_SPREAD_DEG = 70;
+export const CONFETTI_START_VELOCITY = 42;
+export const CONFETTI_ORIGIN_Y = 0.7;
+export const CONFETTI_COLORS = [COLORS.trace, COLORS.glow, COLORS.accent, COLORS.targetSilver] as const;
 
 export const STORAGE_KEY = "voicetrainer:v1";

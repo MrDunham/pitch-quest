@@ -13,6 +13,7 @@ import {
   TONE_RELEASE_MS,
 } from "../config";
 import { midiToHz } from "../pitch/math";
+import { deviceSession } from "../platform/deviceSession";
 
 interface Voice {
   oscillator: OscillatorNode;
@@ -27,13 +28,15 @@ export class TonePlayer {
   private generation = 0;
   private reference: Voice | null = null;
   private readonly voices = new Set<Voice>();
+  private unregisterContext: (() => void) | null = null;
 
   prepare(): Promise<boolean> {
     if (this.preparing) return this.preparing;
     const generation = this.generation;
     let context = this.context;
     if (context?.state === "closed") {
-      context.onstatechange = null;
+      this.unregisterContext?.();
+      this.unregisterContext = null;
       this.context = null;
       context = null;
     }
@@ -50,10 +53,7 @@ export class TonePlayer {
         return Promise.resolve(false);
       }
       this.context = context;
-      const activeContext = context;
-      activeContext.onstatechange = () => {
-        if (this.context === activeContext && activeContext.state !== "running") this.stopAllVoices();
-      };
+      this.unregisterContext = deviceSession.registerContext(context, "tone");
     }
     const pending = this.waitForRunning(context, generation);
     this.preparing = pending;
@@ -92,8 +92,9 @@ export class TonePlayer {
     this.stopAllVoices();
     const context = this.context;
     this.context = null;
+    this.unregisterContext?.();
+    this.unregisterContext = null;
     if (context) {
-      context.onstatechange = null;
       if (context.state !== "closed") void context.close().catch(() => {});
     }
   }

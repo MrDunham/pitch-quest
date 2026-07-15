@@ -1,8 +1,13 @@
+import { useEffect } from "react";
 import type { Exercise } from "../exercises/types";
 import type { MelodyResult } from "../engine/melodyEngine";
 import { noteName } from "../pitch/math";
+import { useStore } from "../store";
+import { celebrate } from "../celebrate";
 
 export function Results({ result, exercise, onAgain, onPickAnother }: { result: MelodyResult; exercise: Exercise; onAgain: () => void; onPickAnother: () => void }) {
+  const noteStyle = useStore((state) => state.settings.noteStyle);
+  useEffect(() => { if (result.stars >= 2) celebrate(result); }, [result]);
   return (
     <main className="results-screen screen" data-stars={result.stars}>
       <h2>Your voice made the song shine!</h2>
@@ -14,7 +19,7 @@ export function Results({ result, exercise, onAgain, onPickAnother }: { result: 
           const coverage = Math.round(Math.min(1, Math.max(0, result.coverages[index] ?? 0)) * 100);
           const medal = result.medals[index] ?? "neutral";
           return <div className="coverage-row" key={`${note.startBeat}-${note.midi}`} data-medal={medal}>
-            <span>{noteName(note.midi)}</span><span className="coverage-track"><span style={{ width: `${coverage}%` }} /></span><span>{coverage}%</span>
+            <span>{noteName(note.midi, noteStyle)}</span><span className="coverage-track"><span style={{ width: `${coverage}%` }} /></span><span>{coverage}%</span>
           </div>;
         })}
       </div>

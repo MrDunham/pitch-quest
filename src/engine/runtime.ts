@@ -1,11 +1,13 @@
 import type { PitchReading, PitchSource } from "../pitch/PitchSource";
 import { PitchSmoother } from "../pitch/smoothing";
 import { HOLD_REQUIRED_MS, ONSET_GRACE_MS, PX_PER_SEC } from "../config";
-import { centsOffFolded, noteName } from "../pitch/math";
+import { centsOffFolded, noteName, type NoteStyle } from "../pitch/math";
 import { currentEchoTarget, effectiveHeldMs, type EchoState } from "./echoEngine";
 import { currentMelodyNoteIndex, effectiveNoteHitMs, type MelodyState } from "./melodyEngine";
 import { medalForCoverage, type MelodyMedal } from "./scoring";
 import type { Exercise } from "../exercises/types";
+import { deviceSession } from "../platform/deviceSession";
+import { resetFrameBookkeeping } from "./clock";
 
 export interface EchoRuntimeSnapshot {
   active: boolean;
@@ -49,7 +51,7 @@ export interface RuntimeSnapshot {
   raw: PitchReading | null;
   /** Smoothed MIDI pitch, or null when silent. */
   midi: number | null;
-  status: "idle" | "starting" | "running";
+  status: "idle" | "starting" | "running" | "paused";
   echo: EchoRuntimeSnapshot;
   melody: MelodyRuntimeSnapshot;
 }
@@ -94,6 +96,8 @@ let source: PitchSource | null = null;
 let smoother = new PitchSmoother();
 let sourceGeneration = 0;
 let loadedMelodyExercise: Exercise | null = null;
+let loadedMelodyStyle: NoteStyle | null = null;
+let echoLabelStyle: NoteStyle | null = null;
 const rawSnapshot: PitchReading = { midi: 0, clarity: 0, rmsDb: 0 };
 
 function reset(): void {
@@ -113,6 +117,7 @@ export function resetEchoRuntime(): void {
   echo.scoringOpen = false;
   echo.sungDisplayMidi = null;
   echo.holdProgress01 = 0;
+  echoLabelStyle = null;
 }
 
 /** Scalar callback for reactive demos; never allocates. */
@@ -126,10 +131,11 @@ export function getMelodyTargetMidi(): number | null {
 }
 
 /** Allocate bars only while selecting an exercise, never during playback. */
-export function loadMelodyRuntime(exercise: Exercise): void {
+export function loadMelodyRuntime(exercise: Exercise, noteStyle: NoteStyle): void {
   const melody = runtime.melody;
-  if (loadedMelodyExercise === exercise) return;
+  if (loadedMelodyExercise === exercise && loadedMelodyStyle === noteStyle) return;
   loadedMelodyExercise = exercise;
+  loadedMelodyStyle = noteStyle;
   const beatMs = 60000 / exercise.bpm;
   const beatPx = PX_PER_SEC * beatMs / 1000;
   while (melody.bars.length < exercise.notes.length) {
@@ -143,7 +149,7 @@ export function loadMelodyRuntime(exercise: Exercise): void {
     const note = exercise.notes[i];
     const bar = melody.bars[i];
     bar.midi = note.midi;
-    bar.label = noteName(note.midi);
+    bar.label = noteName(note.midi, noteStyle);
     bar.startOffsetPx = (exercise.leadInBeats + note.startBeat) * beatPx;
     bar.widthPx = note.durationBeats * beatPx;
     bar.fill01 = 0;
@@ -168,6 +174,8 @@ export function resetMelodyRuntime(): void {
   melody.scoringOpen = false;
   melody.sungDisplayMidi = null;
   melody.scrollOffsetPx = 0;
+  loadedMelodyExercise = null;
+  loadedMelodyStyle = null;
   for (let i = 0; i < melody.barCount; i++) {
     const bar = melody.bars[i];
     bar.fill01 = 0;
@@ -179,7 +187,7 @@ export function resetMelodyRuntime(): void {
 }
 
 /** Projects reducer state into the stable canvas/DOM runtime snapshot. */
-export function projectEchoRuntime(state: EchoState, gameTimeMs: number, octaveAgnostic: boolean): void {
+export function projectEchoRuntime(state: EchoState, gameTimeMs: number, octaveAgnostic: boolean, noteStyle: NoteStyle): void {
   const echo = runtime.echo;
   const target = currentEchoTarget(state);
   const listening = state.phase === "listening";
@@ -187,9 +195,10 @@ export function projectEchoRuntime(state: EchoState, gameTimeMs: number, octaveA
   echo.active = true;
   echo.targetVisible = visible;
   echo.scoringOpen = listening && gameTimeMs >= state.scoreOpensAtMs && gameTimeMs < state.endsAtMs;
-  if (echo.targetMidi !== target) {
+  if (echo.targetMidi !== target || echoLabelStyle !== noteStyle) {
     echo.targetMidi = target;
-    echo.targetLabel = target == null ? "" : noteName(target);
+    echoLabelStyle = noteStyle;
+    echo.targetLabel = target == null ? "" : noteName(target, noteStyle);
   }
   if (state.phase === "celebrate") echo.holdProgress01 = 1;
   else echo.holdProgress01 = Math.min(1, Math.max(0, effectiveHeldMs(state, gameTimeMs) / HOLD_REQUIRED_MS));
@@ -249,14 +258,34 @@ export async function startPitchSource(): Promise<void> {
   runtime.status = "starting";
   reset();
   await source.start();
-  if (generation === sourceGeneration) runtime.status = "running";
+  if (generation === sourceGeneration) {
+    runtime.status = "running";
+    deviceSession.start();
+  }
 }
 
 export function stopPitchSource(): void {
   sourceGeneration++;
+  deviceSession.stop();
   source?.stop();
   reset();
   runtime.status = "idle";
+}
+
+/** Pauses frame work while retaining the existing source and audio resources. */
+export function pausePitchSource(): void {
+  if (runtime.status !== "running") return;
+  smoother.reset();
+  runtime.raw = null;
+  runtime.midi = null;
+  resetFrameBookkeeping();
+  runtime.status = "paused";
+}
+
+/** Only the device-session gesture recovery may make a paused source run again. */
+export function resumePitchSource(): void {
+  if (runtime.status !== "paused" || deviceSession.snapshot.interrupted) return;
+  runtime.status = "running";
 }
 
 /** Copies a possibly aliased source reading into the stable runtime snapshot. */

@@ -7,6 +7,7 @@ import {
   midiToHighwayY,
   timeToHighwayX,
   type HighwayBounds,
+  highwayBoundsForRange,
 } from "./geometry";
 
 const bounds: HighwayBounds = { minMidi: 56, maxMidi: 76, top: 32, bottom: 232 };
@@ -18,6 +19,11 @@ describe("highway geometry", () => {
     expect(midiToHighwayY(66, bounds)).toBe(132);
     expect(midiToHighwayY(50, bounds, true)).toBe(232);
     expect(midiToHighwayY(90, bounds, true)).toBe(32);
+  });
+
+  it("pads a singer range and guarantees the minimum visible span", () => {
+    expect(highwayBoundsForRange({ minMidi: 60, maxMidi: 72 })).toEqual({ minMidi: 56, maxMidi: 76 });
+    expect(highwayBoundsForRange({ minMidi: 60, maxMidi: 61 })).toEqual({ minMidi: 55, maxMidi: 67 });
   });
 
   it("moves history left from the now marker at the configured speed", () => {

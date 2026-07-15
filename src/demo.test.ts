@@ -22,6 +22,7 @@ describe("demo routing", () => {
     expect(parseDemoParams("?tuner=1")).toEqual({ experience: "tuner", behavior: null, debug: false });
     expect(parseDemoParams("?demo=scale&debug=1")).toEqual({ experience: "playground", behavior: "scale", debug: true });
     expect(parseDemoParams("?demo=echo-perfect&tuner=1")).toEqual({ experience: "tuner", behavior: "perfect", debug: false });
+    expect(parseDemoParams("?demo=settings")).toEqual({ experience: "settings", behavior: null, debug: false });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(parseDemoParams("?demo=unknown")).toEqual({ experience: "playground", behavior: "sweep", debug: false });
     expect(parseDemoParams("?demo=echo-unknown")).toEqual({ experience: "echo", behavior: "sweep", debug: false });

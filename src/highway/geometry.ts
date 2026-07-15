@@ -73,3 +73,14 @@ export function isTraceSegment(
     timestamp - previousTimestamp <= penUpGapMs
   );
 }
+import { HIGHWAY_MIN_SPAN_SEMITONES, HIGHWAY_RANGE_PADDING_SEMITONES } from "../config";
+
+export interface MidiBounds { minMidi: number; maxMidi: number; }
+/** Padded singer range, expanded symmetrically to guarantee readable lanes. */
+export function highwayBoundsForRange(range: MidiBounds): MidiBounds {
+  let minMidi = range.minMidi - HIGHWAY_RANGE_PADDING_SEMITONES;
+  let maxMidi = range.maxMidi + HIGHWAY_RANGE_PADDING_SEMITONES;
+  const shortfall = HIGHWAY_MIN_SPAN_SEMITONES - (maxMidi - minMidi);
+  if (shortfall > 0) { minMidi -= Math.floor(shortfall / 2); maxMidi += Math.ceil(shortfall / 2); }
+  return { minMidi, maxMidi };
+}

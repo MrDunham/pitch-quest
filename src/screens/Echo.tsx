@@ -31,6 +31,8 @@ import type { PitchSource } from "../pitch/PitchSource";
 import { useStore } from "../store";
 import { useFrameLoop } from "../useFrameLoop";
 import { RotateOverlay } from "./RotateOverlay";
+import { celebrate } from "../celebrate";
+import { transposeMidisToRange } from "../engine/transpose";
 
 const DEMO_ROUND = [60, 64, 67, 60, 67] as const;
 const RING_RADIUS = (ECHO_PROGRESS_RING_PX - ECHO_PROGRESS_RING_STROKE_PX) / 2;
@@ -79,6 +81,7 @@ export function Echo({
   onExit,
   autoBegin = false,
   demoRound = false,
+  range,
 }: {
   getSource: () => PitchSource | null;
   player: TonePlayer;
@@ -86,6 +89,7 @@ export function Echo({
   autoBegin?: boolean;
   /** Keeps all echo demos deterministic for automation. */
   demoRound?: boolean;
+  range?: { minMidi: number; maxMidi: number };
 }) {
   const settings = useStore((s) => s.settings);
   const settingsRef = useRef(settings);
@@ -93,7 +97,8 @@ export function Echo({
   const sourceRef = useRef<PitchSource | null>(getSource());
   const autoTimeout = useRef<number | null>(null);
   const beginGeneration = useRef(0);
-  const initialRound = demoRound ? DEMO_ROUND : makeEchoRound(1);
+  const activeRange = range ?? { minMidi: settings.rangeMinMidi, maxMidi: settings.rangeMaxMidi };
+  const initialRound = demoRound ? transposeMidisToRange(DEMO_ROUND, activeRange) : makeEchoRound(1, activeRange);
   const stateRef = useRef<EchoState>(createEchoState(1, initialRound));
   const [view, setView] = useState<EchoView>(() => viewOf(stateRef.current, sourceRef.current && !autoBegin ? "running" : "idle"));
   const [soundReady, setSoundReady] = useState<boolean | null>(null);
@@ -103,6 +108,14 @@ export function Echo({
   const lastToneCue = useRef(0);
   const lastChimeCue = useRef(0);
   const tick = useRef<Extract<EchoEvent, { type: "TICK" }>>({ type: "TICK", gameTimeMs: 0, sungMidi: null, octaveAgnostic: true });
+  const roundCompleteToken = useRef<EchoState | null>(null);
+
+  useEffect(() => {
+    if (view.roundComplete && stateRef.current.phase === "roundComplete") {
+      roundCompleteToken.current = stateRef.current;
+      celebrate(roundCompleteToken.current);
+    }
+  }, [view.roundComplete]);
 
   const clearAutoTimeout = useCallback(() => {
     if (autoTimeout.current != null) {
@@ -126,10 +139,11 @@ export function Echo({
     if (!automatic) await prepareSound();
     const now = getGameTimeMs();
     let state = stateRef.current;
-    if (freshRound) state = stepEcho(state, { type: "NEW_ROUND", gameTimeMs: now, level, targets: demoRound ? DEMO_ROUND : makeEchoRound(level) });
+    const snapshotRange = range ?? { minMidi: settingsRef.current.rangeMinMidi, maxMidi: settingsRef.current.rangeMaxMidi };
+    if (freshRound) state = stepEcho(state, { type: "NEW_ROUND", gameTimeMs: now, level, targets: demoRound ? transposeMidisToRange(DEMO_ROUND, snapshotRange) : makeEchoRound(level, snapshotRange) });
     state = stepEcho(state, { type: "BEGIN", gameTimeMs: now });
     stateRef.current = state;
-    projectEchoRuntime(state, now, settingsRef.current.octaveAgnostic);
+    projectEchoRuntime(state, now, settingsRef.current.octaveAgnostic, settingsRef.current.noteStyle);
     publish(state);
     if (automatic) void player.prepare();
   }, [demoRound, player, prepareSound, publish]);
@@ -182,6 +196,7 @@ export function Echo({
   }, [autoBegin, beginSource, clearAutoTimeout, player]);
 
   useFrameLoop((rafNowMs) => {
+    if (runtime.status !== "running") return;
     const gameTimeMs = advance(rafNowMs);
     pullPitchFrame(gameTimeMs);
     const event = tick.current;
@@ -200,7 +215,7 @@ export function Echo({
       lastChimeCue.current = next.chimeCue;
       player.playSuccess(settingsRef.current.toneVolume, settingsRef.current.soundOn);
     }
-    projectEchoRuntime(next, gameTimeMs, event.octaveAgnostic);
+    projectEchoRuntime(next, gameTimeMs, event.octaveAgnostic, settingsRef.current.noteStyle);
     const progress = runtime.echo.holdProgress01;
     if (ringRef.current) ringRef.current.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - progress));
     if (ringValueRef.current) ringValueRef.current.setAttribute("aria-valuenow", String(Math.round(progress * 100)));
@@ -219,7 +234,7 @@ export function Echo({
       data-retries={view.retries}
       data-round-complete={view.roundComplete ? "true" : "false"}
     >
-      <HighwayCanvas />
+      <HighwayCanvas range={range} />
       <div className="echo-hud">
         <button className="ghost-btn corner-btn" onClick={onExit} aria-label="Go home">‹ Home</button>
         <div className="echo-stars" aria-label="Round stars">

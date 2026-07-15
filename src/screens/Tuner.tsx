@@ -37,6 +37,7 @@ export function Tuner({
   const fps = useRef({ count: 0, since: 0 });
 
   useFrameLoop((rafNowMs) => {
+    if (runtime.status === "paused") return;
     const nowMs = advance(rafNowMs);
     const src = getSource();
     const raw = src ? src.read(nowMs) : null;

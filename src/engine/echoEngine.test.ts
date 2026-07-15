@@ -140,10 +140,16 @@ describe("echo reducer", () => {
     expect(() => createEchoState(1, [60])).toThrow();
     expect(() => createEchoState(1, [60, 60, 60, 60, 128])).toThrow();
     for (const level of [1, 2, 3] as const) {
-      const round = makeEchoRound(level, () => 0);
+      const round = makeEchoRound(level, { minMidi: 60, maxMidi: 72 }, () => 0);
       expect(round).toHaveLength(NOTES_PER_ROUND);
       for (let index = 1; index < round.length; index++) expect(round[index]).not.toBe(round[index - 1]);
     }
     expect(LISTEN_WINDOW_MS).toBeGreaterThan(HOLD_REQUIRED_MS);
+  });
+
+  it("transposes a pool before selection while preserving its intervals", () => {
+    const choices = [0, 0.5, 0.99, 0, 0.5];
+    const grownup = makeEchoRound(1, { minMidi: 45, maxMidi: 57 }, () => choices.shift() ?? 0);
+    expect(grownup).toEqual([48, 52, 55, 48, 52]);
   });
 });

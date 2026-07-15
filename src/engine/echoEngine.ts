@@ -17,6 +17,7 @@ import {
   TONE_MS,
 } from "../config";
 import { centsOff, centsOffFolded } from "../pitch/math";
+import { transposeMidisToRange, type MidiRange } from "./transpose";
 
 export type EchoLevel = 1 | 2 | 3;
 export type DirectionHint = "higher" | "lower";
@@ -220,8 +221,8 @@ function poolFor(level: EchoLevel): readonly number[] {
   return level === 1 ? ECHO_LEVEL_1_POOL : level === 2 ? ECHO_LEVEL_2_POOL : ECHO_LEVEL_3_POOL;
 }
 
-export function makeEchoRound(level: EchoLevel, rng: () => number = Math.random): readonly number[] {
-  const pool = poolFor(level);
+export function makeEchoRound(level: EchoLevel, range: MidiRange, rng: () => number = Math.random): readonly number[] {
+  const pool = transposeMidisToRange(poolFor(level), range);
   const round: number[] = [];
   for (let i = 0; i < NOTES_PER_ROUND; i++) {
     let index = Math.floor(rng() * pool.length);

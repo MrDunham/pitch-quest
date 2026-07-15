@@ -11,6 +11,7 @@ import { midiToHz } from "./math";
 import { AnalyserPitchReader } from "./AnalyserPitchReader";
 import type { PitchReading, PitchSource } from "./PitchSource";
 import { synthSlotAt } from "./synthSchedule";
+import { deviceSession } from "../platform/deviceSession";
 
 /**
  * A silent oscillator routed only to an analyser. It exercises precisely the
@@ -27,6 +28,7 @@ export class SynthPitchSource implements PitchSource {
   private lastLoggedNote = -1;
   private starting: Promise<void> | null = null;
   private generation = 0;
+  private unregisterContext: (() => void) | null = null;
 
   async start(): Promise<void> {
     if (this.starting) return this.starting;
@@ -46,6 +48,7 @@ export class SynthPitchSource implements PitchSource {
       // The pending context is owned before resume(), so a timeout, pagehide,
       // or replacement source closes this exact instance.
       this.ctx = ctx;
+      this.unregisterContext = deviceSession.registerContext(ctx, "source");
       await ctx.resume();
       if (generation !== this.generation) return;
 
@@ -121,6 +124,8 @@ export class SynthPitchSource implements PitchSource {
     }
     this.oscillator?.disconnect();
     this.gain?.disconnect();
+    this.unregisterContext?.();
+    this.unregisterContext = null;
     void this.ctx?.close().catch(() => {});
     this.ctx = null;
     this.oscillator = null;
