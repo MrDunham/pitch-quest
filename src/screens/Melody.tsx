@@ -77,7 +77,7 @@ export function Melody({ exercise, getSource, player, onExit, onComplete, autoBe
     const now = getGameTimeMs();
     const next = stepMelody(stateRef.current, { type: "BEGIN", gameTimeMs: now, listenFirst });
     stateRef.current = next;
-    projectMelodyRuntime(next, now, settingsRef.current.octaveAgnostic);
+    projectMelodyRuntime(next, now, settingsRef.current.octaveAgnostic, settingsRef.current.noteStyle);
     publish(next);
     if (automatic) void player.prepare();
   }, [player, prepareSound, publish]);
@@ -115,7 +115,7 @@ export function Melody({ exercise, getSource, player, onExit, onComplete, autoBe
 
   useEffect(() => {
     loadMelodyRuntime(exercise, settingsRef.current.noteStyle);
-    projectMelodyRuntime(stateRef.current, getGameTimeMs(), settingsRef.current.octaveAgnostic);
+    projectMelodyRuntime(stateRef.current, getGameTimeMs(), settingsRef.current.octaveAgnostic, settingsRef.current.noteStyle);
     if (autoBegin) { void beginSource(true); void player.prepare(); }
     return () => { generation.current++; clearAuto(); player.stopReference(); resetMelodyRuntime(); };
   }, [autoBegin, beginSource, clearAuto, exercise, player, settings.noteStyle]);
@@ -145,7 +145,7 @@ export function Melody({ exercise, getSource, player, onExit, onComplete, autoBe
       }
     }
     if (previous.phase === "listenPass" && next.phase !== "listenPass") player.stopReference();
-    projectMelodyRuntime(next, gameTimeMs, event.octaveAgnostic);
+    projectMelodyRuntime(next, gameTimeMs, event.octaveAgnostic, settingsRef.current.noteStyle);
     const oldMedals = previous.phase === "singPass" ? previous.medals : previous.phase === "results" ? previous.result.medals : null;
     const newMedals = next.phase === "singPass" ? next.medals : next.phase === "results" ? next.result.medals : null;
     const changed = previous.phase !== next.phase || (previous.phase === "singPass" || previous.phase === "listenPass") && (previous.activeNoteIndex !== (next.phase === "singPass" || next.phase === "listenPass" ? next.activeNoteIndex : -1)) || oldMedals !== newMedals || previous.countTickCue !== next.countTickCue || previous.listenToneCue !== next.listenToneCue;

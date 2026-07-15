@@ -54,8 +54,11 @@ highlight as tones play), then "Your turn" pass scores. See Scoring.
 - **Octave-agnostic matching is ON by default** (a young child sings reference
   tones in her own octave). Drawing rule: while a target note is active, plot
   the trace at the *folded* position `targetMidi + centsOffFolded/100`;
-  free-sing plots raw MIDI. Without this, an octave-up singer draws 12
-  semitones off-lane while "succeeding" — visually incoherent.
+  free-sing plots raw MIDI. A muted raw-note pill accompanies octave-folded
+  drawing whenever the raw pitch is at least an octave away, so the folded
+  comet remains kid-friendly while the source octave stays clear. Without
+  this, an octave-up singer draws 12 semitones off-lane while "succeeding" —
+  visually incoherent.
 - Direction hints (⌃ sing higher / ⌄ sing lower) use the matching error only
   when raw error is within ±600 cents and
   `HINT_MIN_CENTS < |matching err| ≤ HINT_MAX_CENTS`, persisted

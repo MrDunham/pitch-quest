@@ -32,6 +32,14 @@ import {
   MELODY_BAR_RADIUS_PX,
   MELODY_BAR_UPCOMING_ALPHA,
   NOW_X_FRAC,
+  OCTAVE_INDICATOR_BORDER_PX,
+  OCTAVE_INDICATOR_ECHO_TOP_PX,
+  OCTAVE_INDICATOR_FONT,
+  OCTAVE_INDICATOR_HEIGHT_PX,
+  OCTAVE_INDICATOR_RADIUS_PX,
+  OCTAVE_INDICATOR_RIGHT_PX,
+  OCTAVE_INDICATOR_TOP_PX,
+  OCTAVE_INDICATOR_WIDTH_PX,
   PX_PER_SEC,
   TRACE_SECONDS,
 } from "../config";
@@ -198,6 +206,7 @@ export class HighwayRenderer {
     this.updateHold(nowMs, snapshot);
     this.drawComet(snapshot);
     this.updateAndDrawSparkles(nowMs, dtMs);
+    this.drawRawNoteIndicator(snapshot);
   }
 
   private drawGrid(): void {
@@ -425,6 +434,27 @@ export class HighwayRenderer {
       ctx.fillText(bar.label, x + width / 2, y + height / 2);
       ctx.textAlign = "start";
     }
+  }
+
+  private drawRawNoteIndicator(snapshot: Readonly<RuntimeSnapshot>): void {
+    const projection = snapshot.melody.active ? snapshot.melody : snapshot.echo.active ? snapshot.echo : null;
+    if (projection == null || !projection.rawNoteVisible) return;
+    const ctx = this.ctx;
+    const x = this.width - OCTAVE_INDICATOR_RIGHT_PX - OCTAVE_INDICATOR_WIDTH_PX;
+    const y = snapshot.melody.active ? OCTAVE_INDICATOR_TOP_PX : OCTAVE_INDICATOR_ECHO_TOP_PX;
+    ctx.fillStyle = COLORS.panel;
+    ctx.beginPath();
+    ctx.roundRect(x, y, OCTAVE_INDICATOR_WIDTH_PX, OCTAVE_INDICATOR_HEIGHT_PX, OCTAVE_INDICATOR_RADIUS_PX);
+    ctx.fill();
+    ctx.strokeStyle = COLORS.gridC;
+    ctx.lineWidth = OCTAVE_INDICATOR_BORDER_PX;
+    ctx.stroke();
+    ctx.fillStyle = COLORS.muted;
+    ctx.font = OCTAVE_INDICATOR_FONT;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(projection.rawNoteLabel, x + OCTAVE_INDICATOR_WIDTH_PX / 2, y + OCTAVE_INDICATOR_HEIGHT_PX / 2);
+    ctx.textAlign = "start";
   }
 
   private spawnSparkles(y: number, nowMs: number): void {

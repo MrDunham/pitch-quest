@@ -15,6 +15,7 @@ describe("demo routing", () => {
   it("routes deterministic Melody demos to Twinkle's Melody experience", () => {
     expect(parseDemoParams("?demo=melody-perfect")).toEqual({ experience: "melody", behavior: "perfect", options: undefined, debug: false });
     expect(parseDemoParams("?demo=melody-wobbly")).toMatchObject({ experience: "melody", behavior: "perfect", options: { jitterCents: 0, vibratoCents: 80, vibratoHz: 0.3 } });
+    expect(parseDemoParams("?demo=melody-octaveUp")).toEqual({ experience: "melody", behavior: "octaveUp", options: undefined, debug: false });
   });
 
   it("preserves normal, debug, unknown-demo, and tuner override behavior", () => {

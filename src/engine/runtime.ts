@@ -1,7 +1,13 @@
 import type { PitchReading, PitchSource } from "../pitch/PitchSource";
 import { PitchSmoother } from "../pitch/smoothing";
-import { HOLD_REQUIRED_MS, ONSET_GRACE_MS, PX_PER_SEC } from "../config";
-import { centsOffFolded, noteName, type NoteStyle } from "../pitch/math";
+import {
+  HOLD_REQUIRED_MS,
+  OCTAVE_INDICATOR_HIDE_DELAY_MS,
+  OCTAVE_INDICATOR_SHIFT_SEMITONES,
+  ONSET_GRACE_MS,
+  PX_PER_SEC,
+} from "../config";
+import { centsOffFolded, noteLabel, noteName, type NoteStyle } from "../pitch/math";
 import { currentEchoTarget, effectiveHeldMs, type EchoState } from "./echoEngine";
 import { currentMelodyNoteIndex, effectiveNoteHitMs, type MelodyState } from "./melodyEngine";
 import { medalForCoverage, type MelodyMedal } from "./scoring";
@@ -16,6 +22,9 @@ export interface EchoRuntimeSnapshot {
   targetVisible: boolean;
   scoringOpen: boolean;
   sungDisplayMidi: number | null;
+  rawNoteVisible: boolean;
+  rawNoteRoundedMidi: number | null;
+  rawNoteLabel: string;
   holdProgress01: number;
 }
 
@@ -40,6 +49,9 @@ export interface MelodyRuntimeSnapshot {
   reactiveTargetMidi: number | null;
   scoringOpen: boolean;
   sungDisplayMidi: number | null;
+  rawNoteVisible: boolean;
+  rawNoteRoundedMidi: number | null;
+  rawNoteLabel: string;
   scrollOffsetPx: number;
   beatPx: number;
   minMidi: number;
@@ -73,6 +85,9 @@ export const runtime: RuntimeSnapshot = {
     targetVisible: false,
     scoringOpen: false,
     sungDisplayMidi: null,
+    rawNoteVisible: false,
+    rawNoteRoundedMidi: null,
+    rawNoteLabel: "",
     holdProgress01: 0,
   },
   melody: {
@@ -84,6 +99,9 @@ export const runtime: RuntimeSnapshot = {
     reactiveTargetMidi: null,
     scoringOpen: false,
     sungDisplayMidi: null,
+    rawNoteVisible: false,
+    rawNoteRoundedMidi: null,
+    rawNoteLabel: "",
     scrollOffsetPx: 0,
     beatPx: 0,
     minMidi: 56,
@@ -99,6 +117,23 @@ let loadedMelodyExercise: Exercise | null = null;
 let loadedMelodyStyle: NoteStyle | null = null;
 let echoLabelStyle: NoteStyle | null = null;
 const rawSnapshot: PitchReading = { midi: 0, clarity: 0, rmsDb: 0 };
+
+const rawNoteLabelsLetters: string[] = new Array(128);
+const rawNoteLabelsSolfege: string[] = new Array(128);
+for (let midi = 0; midi <= 127; midi++) {
+  const letters = noteLabel(midi, "letters");
+  const solfege = noteLabel(midi, "solfege");
+  rawNoteLabelsLetters[midi] = `♪ ${letters.pc}${letters.octave}`;
+  rawNoteLabelsSolfege[midi] = `♪ ${solfege.pc}${solfege.octave}`;
+}
+
+interface RawNoteIndicatorTiming {
+  hideStartedAtMs: number;
+  labelStyle: NoteStyle | null;
+}
+
+const echoRawNoteIndicatorTiming: RawNoteIndicatorTiming = { hideStartedAtMs: -1, labelStyle: null };
+const melodyRawNoteIndicatorTiming: RawNoteIndicatorTiming = { hideStartedAtMs: -1, labelStyle: null };
 
 function reset(): void {
   smoother.reset();
@@ -116,8 +151,13 @@ export function resetEchoRuntime(): void {
   echo.targetVisible = false;
   echo.scoringOpen = false;
   echo.sungDisplayMidi = null;
+  echo.rawNoteVisible = false;
+  echo.rawNoteRoundedMidi = null;
+  echo.rawNoteLabel = "";
   echo.holdProgress01 = 0;
   echoLabelStyle = null;
+  echoRawNoteIndicatorTiming.hideStartedAtMs = -1;
+  echoRawNoteIndicatorTiming.labelStyle = null;
 }
 
 /** Scalar callback for reactive demos; never allocates. */
@@ -173,9 +213,14 @@ export function resetMelodyRuntime(): void {
   melody.reactiveTargetMidi = null;
   melody.scoringOpen = false;
   melody.sungDisplayMidi = null;
+  melody.rawNoteVisible = false;
+  melody.rawNoteRoundedMidi = null;
+  melody.rawNoteLabel = "";
   melody.scrollOffsetPx = 0;
   loadedMelodyExercise = null;
   loadedMelodyStyle = null;
+  melodyRawNoteIndicatorTiming.hideStartedAtMs = -1;
+  melodyRawNoteIndicatorTiming.labelStyle = null;
   for (let i = 0; i < melody.barCount; i++) {
     const bar = melody.bars[i];
     bar.fill01 = 0;
@@ -204,10 +249,11 @@ export function projectEchoRuntime(state: EchoState, gameTimeMs: number, octaveA
   else echo.holdProgress01 = Math.min(1, Math.max(0, effectiveHeldMs(state, gameTimeMs) / HOLD_REQUIRED_MS));
   const sung = runtime.raw != null && runtime.midi != null && listening && target != null ? runtime.midi : null;
   echo.sungDisplayMidi = sung == null || target == null ? null : octaveAgnostic ? target + centsOffFolded(sung, target) / 100 : sung;
+  updateRawNoteIndicator(echo, echoRawNoteIndicatorTiming, gameTimeMs, listening, octaveAgnostic, noteStyle);
 }
 
 /** Projects Melody state into the stable renderer snapshot. */
-export function projectMelodyRuntime(state: MelodyState, gameTimeMs: number, octaveAgnostic: boolean): void {
+export function projectMelodyRuntime(state: MelodyState, gameTimeMs: number, octaveAgnostic: boolean, noteStyle: NoteStyle): void {
   const melody = runtime.melody;
   melody.active = true;
   melody.phase = state.phase;
@@ -220,6 +266,7 @@ export function projectMelodyRuntime(state: MelodyState, gameTimeMs: number, oct
   melody.scoringOpen = state.phase === "singPass" && activeIndex >= 0;
   const sung = runtime.raw != null && runtime.midi != null && melody.scoringOpen ? runtime.midi : null;
   melody.sungDisplayMidi = sung == null || melody.reactiveTargetMidi == null ? null : octaveAgnostic ? melody.reactiveTargetMidi + centsOffFolded(sung, melody.reactiveTargetMidi) / 100 : sung;
+  updateRawNoteIndicator(melody, melodyRawNoteIndicatorTiming, gameTimeMs, melody.scoringOpen, octaveAgnostic, noteStyle);
   for (let i = 0; i < melody.barCount; i++) {
     const bar = melody.bars[i];
     const note = state.exercise.notes[i];
@@ -242,6 +289,49 @@ export function projectMelodyRuntime(state: MelodyState, gameTimeMs: number, oct
       bar.passed = false;
     }
   }
+}
+
+/** Updates the cached raw-note label without allocating on the frame path. */
+function updateRawNoteIndicator(
+  projection: EchoRuntimeSnapshot | MelodyRuntimeSnapshot,
+  timing: RawNoteIndicatorTiming,
+  gameTimeMs: number,
+  activeNote: boolean,
+  octaveAgnostic: boolean,
+  noteStyle: NoteStyle,
+): void {
+  const sung = runtime.midi;
+  const display = projection.sungDisplayMidi;
+  let visible = false;
+
+  if (activeNote && octaveAgnostic && runtime.raw != null && sung != null && display != null) {
+    if (Math.abs(sung - display) >= OCTAVE_INDICATOR_SHIFT_SEMITONES) {
+      timing.hideStartedAtMs = -1;
+      visible = true;
+    } else if (projection.rawNoteVisible) {
+      if (timing.hideStartedAtMs < 0) timing.hideStartedAtMs = gameTimeMs;
+      visible = gameTimeMs - timing.hideStartedAtMs < OCTAVE_INDICATOR_HIDE_DELAY_MS;
+    }
+  }
+
+  if (!visible) {
+    timing.hideStartedAtMs = -1;
+    if (projection.rawNoteVisible) {
+      projection.rawNoteVisible = false;
+      projection.rawNoteRoundedMidi = null;
+      projection.rawNoteLabel = "";
+    }
+    timing.labelStyle = null;
+    return;
+  }
+
+  const roundedMidi = Math.max(0, Math.min(127, Math.round(sung!)));
+  if (!projection.rawNoteVisible || projection.rawNoteRoundedMidi !== roundedMidi || timing.labelStyle !== noteStyle) {
+    projection.rawNoteRoundedMidi = roundedMidi;
+    projection.rawNoteLabel = (noteStyle === "solfege" ? rawNoteLabelsSolfege : rawNoteLabelsLetters)[roundedMidi];
+    timing.labelStyle = noteStyle;
+  }
+  projection.rawNoteVisible = true;
 }
 
 export function setPitchSource(next: PitchSource): void {

@@ -103,6 +103,18 @@ export const MELODY_BAR_ACTIVE_GLOW_PX = 10;
 export const MELODY_WOBBLY_DRIFT_CENTS = 80;
 export const MELODY_WOBBLY_DRIFT_HZ = 0.3;
 
+// Octave-folded drawing transparency
+export const OCTAVE_INDICATOR_SHIFT_SEMITONES = 12;
+export const OCTAVE_INDICATOR_HIDE_DELAY_MS = 300;
+export const OCTAVE_INDICATOR_WIDTH_PX = 88;
+export const OCTAVE_INDICATOR_HEIGHT_PX = 30;
+export const OCTAVE_INDICATOR_RIGHT_PX = 18;
+export const OCTAVE_INDICATOR_TOP_PX = 18;
+export const OCTAVE_INDICATOR_ECHO_TOP_PX = 160;
+export const OCTAVE_INDICATOR_RADIUS_PX = 15;
+export const OCTAVE_INDICATOR_BORDER_PX = 1;
+export const OCTAVE_INDICATOR_FONT = "700 14px ui-rounded, system-ui, sans-serif";
+
 export const SYNTH_MELODY_MIDI = [57, 60, 64, 69, 64, 60] as const;
 export const SYNTH_NOTE_MS = 1_400;
 export const SYNTH_GAP_MS = 200;

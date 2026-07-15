@@ -40,10 +40,10 @@ export function parseDemoParams(search: string = window.location.search): DemoCo
   if (raw == null) return { experience: tuner ? "tuner" : null, behavior: null, debug };
   if (raw === "settings") return { experience: "settings", behavior: null, debug };
   if (raw === "synth") return { experience: tuner ? "tuner" : "playground", behavior: "synth", debug };
-  if (raw === "melody-perfect" || raw === "melody-wobbly") {
+  if (raw === "melody-perfect" || raw === "melody-wobbly" || raw === "melody-octaveUp") {
     return {
       experience: tuner ? "tuner" : "melody",
-      behavior: "perfect",
+      behavior: raw === "melody-octaveUp" ? "octaveUp" : "perfect",
       options: raw === "melody-wobbly" ? { jitterCents: 0, vibratoCents: MELODY_WOBBLY_DRIFT_CENTS, vibratoHz: MELODY_WOBBLY_DRIFT_HZ } : undefined,
       debug,
     };
