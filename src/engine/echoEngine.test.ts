@@ -128,7 +128,31 @@ describe("echo reducer", () => {
     state = stepEcho(state, { type: "TICK", gameTimeMs: open2 + 1, sungMidi: 60, octaveAgnostic: true });
     expect(state.phase === "listening" && state.hintCandidate).toBeNull();
     state = stepEcho(state, { type: "TICK", gameTimeMs: open2 + 2, sungMidi: 64, octaveAgnostic: true });
-    expect(state.phase === "listening" && state.hintCandidate).toBeNull();
+    expect(state.phase === "listening" && state.hintCandidate).toBe("find");
+  });
+
+  it("uses a persisted neutral find hint outside raw directional range while retaining octave matching", () => {
+    const c5Round = [72, 64, 67, 60, 67] as const;
+    let state = beginListening(createEchoState(1, c5Round));
+    const open = state.phase === "listening" ? state.scoreOpensAtMs : 0;
+    // C3 + 80 cents folds to C5 + 80 cents, but is too far in raw pitch to
+    // safely prescribe an up/down direction.
+    state = stepEcho(state, { type: "TICK", gameTimeMs: open, sungMidi: 48.8, octaveAgnostic: true });
+    state = stepEcho(state, { type: "TICK", gameTimeMs: open + HINT_PERSIST_MS + 1, sungMidi: 48.8, octaveAgnostic: true });
+    expect(state.phase === "listening" && state.shownHint).toBe("find");
+
+    state = beginListening(createEchoState(1, c5Round));
+    const open2 = state.phase === "listening" ? state.scoreOpensAtMs : 0;
+    // B4 - 80 cents is below C5 and remains safely directionally meaningful.
+    state = stepEcho(state, { type: "TICK", gameTimeMs: open2, sungMidi: 70.2, octaveAgnostic: true });
+    state = stepEcho(state, { type: "TICK", gameTimeMs: open2 + HINT_PERSIST_MS + 1, sungMidi: 70.2, octaveAgnostic: true });
+    expect(state.phase === "listening" && state.shownHint).toBe("higher");
+
+    state = beginListening(createEchoState(1, c5Round));
+    const open3 = state.phase === "listening" ? state.scoreOpensAtMs : 0;
+    state = stepEcho(state, { type: "TICK", gameTimeMs: open3, sungMidi: 48, octaveAgnostic: true });
+    state = stepEcho(state, { type: "TICK", gameTimeMs: open3 + HOLD_REQUIRED_MS, sungMidi: 48, octaveAgnostic: true });
+    expect(state).toMatchObject({ phase: "celebrate", award: "held" });
   });
 
   it("folds octaves for matching, validates supplied rounds, and draws level pools without adjacent duplicates", () => {

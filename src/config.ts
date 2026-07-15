@@ -19,8 +19,11 @@ export const DROPOUT_HOLD_MS = 150; // hold last pitch through blips; longer gap
 export const HIT_TOLERANCE_CENTS = 60; // |centsOffFolded| ≤ this = on pitch (generous!)
 export const HINT_MIN_CENTS = 60; // direction hints shown when…
 export const HINT_MAX_CENTS = 300; // …min < |err| ≤ max…
+export const HINT_DIRECTION_MAX_RAW_CENTS = 600; // raw pitch must be this close before an up/down hint is safe
 export const HINT_PERSIST_MS = 400; // …and it has persisted this long
 export const ONSET_GRACE_MS = 200; // first ms of every note is never scored
+// Melody sing-pass scoring alignment only; never moves bars, tones, count-ins, or highway timing.
+export const SCORING_LATENCY_MS = 140;
 
 // Copy Cat (echo mode)
 export const TONE_MS = 900;

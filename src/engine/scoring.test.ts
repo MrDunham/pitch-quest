@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ONSET_GRACE_MS } from "../config";
+import { ONSET_GRACE_MS, SCORING_LATENCY_MS } from "../config";
 import type { ExerciseNote } from "../exercises/types";
 import {
   bankHitRun,
@@ -14,6 +14,13 @@ import {
 const NOTE: ExerciseNote = { midi: 60, startBeat: 0, durationBeats: 1 };
 
 describe("Melody scoring", () => {
+  it("shifts scoring windows without changing their eligible duration", () => {
+    const window = noteWindowMs({ midi: 60, startBeat: 0, durationBeats: 0.75 }, 4, 1000, 0);
+    expect(window).toEqual({ startMs: 4_140, endMs: 4_890, eligibleStartMs: 4_340, eligibleEndMs: 4_890 });
+    expect(window.eligibleEndMs - window.eligibleStartMs).toBe(750 - ONSET_GRACE_MS);
+    expect(SCORING_LATENCY_MS).toBe(140);
+  });
+
   it("excludes onset grace and banks timestamp overlap across a large jump", () => {
     const window = noteWindowMs(NOTE, 4, 1000, 0);
     const banked = bankHitRun([0], 0, window.startMs, window.endMs + 9_000, window);

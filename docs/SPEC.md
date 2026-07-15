@@ -45,7 +45,9 @@ highlight as tones play), then "Your turn" pass scores. See Scoring.
   `|centsOffFolded(sung, target)| ≤ HIT_TOLERANCE_CENTS` (60 = generous).
 - Per-note **coverage** = hitFrames / eligibleFrames, excluding the first
   ONSET_GRACE_MS of each note (breathy onsets read subharmonics; doubles as
-  timing forgiveness).
+  timing forgiveness). Melody sing-pass scoring windows shift by
+  SCORING_LATENCY_MS (140 ms) for pitch-detection alignment only; bars, tones,
+  count-ins, highway timing, and the listen pass remain authored-time.
 - Bar turns **gold ≥ 0.7**, **silver ≥ 0.4**, else stays neutral (never "failed").
 - Stars from mean coverage ≥ **0.25 / 0.5 / 0.75**; **floor of 1 star whenever
   any voiced frames occurred** — 0 stars is unreachable in practice.
@@ -54,10 +56,12 @@ highlight as tones play), then "Your turn" pass scores. See Scoring.
   the trace at the *folded* position `targetMidi + centsOffFolded/100`;
   free-sing plots raw MIDI. Without this, an octave-up singer draws 12
   semitones off-lane while "succeeding" — visually incoherent.
-- Direction hints (⌃ sing higher / ⌄ sing lower) come from the **folded** error,
-  shown only when `HINT_MIN_CENTS < |err| ≤ HINT_MAX_CENTS` and persisted
-  > HINT_PERSIST_MS. Near ±600 cents direction is genuinely ambiguous — show
-  neutral encouragement instead.
+- Direction hints (⌃ sing higher / ⌄ sing lower) use the matching error only
+  when raw error is within ±600 cents and
+  `HINT_MIN_CENTS < |matching err| ≤ HINT_MAX_CENTS`, persisted
+  > HINT_PERSIST_MS. Otherwise, non-matches use the persisted neutral
+  `✨ Find your note` hint. Octave-equivalent pitches still match, and no
+  automatic range tip is shown.
 
 ```ts
 /** Signed cents from target, folded to the nearest octave. Range [-600, 600). */

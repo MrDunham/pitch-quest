@@ -1,5 +1,5 @@
 import type { Exercise } from "../exercises/types";
-import { ONSET_GRACE_MS } from "../config";
+import { SCORING_LATENCY_MS } from "../config";
 import {
   bankHitRun,
   coverageForNote,
@@ -7,6 +7,7 @@ import {
   meanCoverage,
   medalForCoverage,
   noteWindowMs,
+  overlapMs,
   starsForCoverage,
   type MelodyMedal,
 } from "./scoring";
@@ -89,6 +90,16 @@ export function currentMelodyNoteIndex(state: MelodyState, gameTimeMs: number): 
   return -1;
 }
 
+/** Scoring windows are latency-compensated; visual indices remain authored-time. */
+export function currentMelodyScoringNoteIndex(state: MelodyState, gameTimeMs: number): number {
+  if (state.phase !== "singPass") return -1;
+  for (let i = 0; i < state.exercise.notes.length; i++) {
+    const window = noteWindowMs(state.exercise.notes[i], state.exercise.leadInBeats, state.beatMs, state.passOriginMs);
+    if (gameTimeMs >= window.startMs && gameTimeMs < window.endMs) return i;
+  }
+  return -1;
+}
+
 function beginCountIn(state: MelodyState, gameTimeMs: number, destination: "listenPass" | "singPass"): MelodyState {
   const endsAtMs = gameTimeMs + state.exercise.leadInBeats * state.beatMs;
   return { ...state, phaseEnteredAtMs: gameTimeMs, phase: "countIn", destination, passOriginMs: gameTimeMs, endsAtMs, lastCountBeat: 0, countTickCue: state.countTickCue + 1, countTickBeat: 1 };
@@ -100,7 +111,7 @@ function enterListen(state: Extract<MelodyState, { phase: "countIn" }>): MelodyS
 
 function enterSing(state: Extract<MelodyState, { phase: "countIn" }>): MelodyState {
   const count = state.exercise.notes.length;
-  return { ...state, phaseEnteredAtMs: state.endsAtMs, phase: "singPass", endsAtMs: exerciseEndMs(state, state.passOriginMs), activeNoteIndex: -1, hitMsByNote: Array<number>(count).fill(0), hitRunNoteIndex: -1, hitRunStartedAtMs: null, anyVoiced: false, medals: Array<MelodyMedal>(count).fill("neutral") };
+  return { ...state, phaseEnteredAtMs: state.endsAtMs, phase: "singPass", endsAtMs: exerciseEndMs(state, state.passOriginMs) + SCORING_LATENCY_MS, activeNoteIndex: -1, hitMsByNote: Array<number>(count).fill(0), hitRunNoteIndex: -1, hitRunStartedAtMs: null, anyVoiced: false, medals: Array<MelodyMedal>(count).fill("neutral") };
 }
 
 function bankRun(state: Extract<MelodyState, { phase: "singPass" }>, runEndMs: number): Extract<MelodyState, { phase: "singPass" }> {
@@ -115,11 +126,8 @@ export function effectiveNoteHitMs(state: MelodyState, noteIndex: number, gameTi
   if (state.phase !== "singPass" || noteIndex < 0 || noteIndex >= state.exercise.notes.length) return 0;
   let hitMs = state.hitMsByNote[noteIndex];
   if (state.hitRunNoteIndex === noteIndex && state.hitRunStartedAtMs != null) {
-    const note = state.exercise.notes[noteIndex];
-    const startMs = state.passOriginMs + (state.exercise.leadInBeats + note.startBeat) * state.beatMs;
-    const endMs = startMs + note.durationBeats * state.beatMs;
-    const eligibleStartMs = Math.min(endMs, startMs + ONSET_GRACE_MS);
-    hitMs += Math.max(0, Math.min(Math.min(gameTimeMs, state.endsAtMs), endMs) - Math.max(state.hitRunStartedAtMs, eligibleStartMs));
+    const window = noteWindowMs(state.exercise.notes[noteIndex], state.exercise.leadInBeats, state.beatMs, state.passOriginMs);
+    hitMs += overlapMs(state.hitRunStartedAtMs, Math.min(gameTimeMs, state.endsAtMs), window.eligibleStartMs, window.eligibleEndMs);
   }
   return hitMs;
 }
@@ -127,12 +135,9 @@ export function effectiveNoteHitMs(state: MelodyState, noteIndex: number, gameTi
 function medalsAt(state: Extract<MelodyState, { phase: "singPass" }>, gameTimeMs: number): readonly MelodyMedal[] {
   let medals: MelodyMedal[] | null = null;
   for (let i = 0; i < state.exercise.notes.length; i++) {
-    const note = state.exercise.notes[i];
-    const startMs = state.passOriginMs + (state.exercise.leadInBeats + note.startBeat) * state.beatMs;
-    const endMs = startMs + note.durationBeats * state.beatMs;
-    const eligibleMs = Math.max(0, endMs - Math.min(endMs, startMs + ONSET_GRACE_MS));
+    const window = noteWindowMs(state.exercise.notes[i], state.exercise.leadInBeats, state.beatMs, state.passOriginMs);
     const hitMs = effectiveNoteHitMs(state, i, gameTimeMs);
-    const medal = medalForCoverage(eligibleMs === 0 ? 0 : Math.min(1, Math.max(0, hitMs / eligibleMs)));
+    const medal = medalForCoverage(coverageForNote(hitMs, window));
     if (medal !== (medals ?? state.medals)[i]) {
       (medals ??= state.medals.slice())[i] = medal;
     }
@@ -196,14 +201,15 @@ function updateSing(state: Extract<MelodyState, { phase: "singPass" }>, event: E
     return { ...banked, phaseEnteredAtMs: state.endsAtMs, phase: "results", result };
   }
   const active = currentMelodyNoteIndex(state, event.gameTimeMs);
+  const scoringIndex = currentMelodyScoringNoteIndex(state, event.gameTimeMs);
   let next = state;
   if (event.sungMidi != null && !next.anyVoiced) next = { ...next, anyVoiced: true };
-  if (next.hitRunStartedAtMs != null && next.hitRunNoteIndex !== active) next = bankRun(next, event.gameTimeMs);
+  if (next.hitRunStartedAtMs != null && next.hitRunNoteIndex !== scoringIndex) next = bankRun(next, event.gameTimeMs);
   if (next.activeNoteIndex !== active) next = { ...next, activeNoteIndex: active };
-  const target = active < 0 ? null : next.exercise.notes[active].midi;
+  const target = scoringIndex < 0 ? null : next.exercise.notes[scoringIndex].midi;
   const hit = target != null && isMelodyHit(event.sungMidi, target, event.octaveAgnostic);
   if (hit) {
-    if (next.hitRunStartedAtMs == null) next = { ...next, hitRunNoteIndex: active, hitRunStartedAtMs: event.gameTimeMs };
+    if (next.hitRunStartedAtMs == null) next = { ...next, hitRunNoteIndex: scoringIndex, hitRunStartedAtMs: event.gameTimeMs };
   } else if (next.hitRunStartedAtMs != null) {
     next = bankRun(next, event.gameTimeMs);
   }

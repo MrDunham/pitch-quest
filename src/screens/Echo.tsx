@@ -19,7 +19,7 @@ import {
   createEchoState,
   makeEchoRound,
   stepEcho,
-  type DirectionHint,
+  type PitchHint,
   type EchoEvent,
   type EchoLevel,
   type EchoState,
@@ -42,7 +42,7 @@ interface EchoView {
   phase: EchoState["phase"];
   noteIndex: number;
   retries: number;
-  hint: DirectionHint | null;
+  hint: PitchHint | null;
   award: "held" | "gentle" | null;
   stars: readonly StarAward[];
   roundComplete: boolean;
@@ -69,7 +69,7 @@ function phaseCopy(view: EchoView): string {
   if (view.status === "unavailable") return "No microphone is ready right now.";
   if (view.status === "error") return "Your Copy Cat game needs one more try.";
   if (view.phase === "playTone" || view.phase === "guardGap") return "👂 Listen";
-  if (view.phase === "listening") return view.hint === "higher" ? "⌃ A little higher" : view.hint === "lower" ? "⌄ A little lower" : "🎤 Your turn";
+  if (view.phase === "listening") return view.hint === "higher" ? "⌃ A little higher" : view.hint === "lower" ? "⌄ A little lower" : view.hint === "find" ? "✨ Find your note" : "🎤 Your turn";
   if (view.phase === "encourage") return "🔁 Listen again";
   if (view.phase === "celebrate") return view.award === "gentle" ? "⭐ Great trying!" : "⭐ Nice singing!";
   return "Choose a level to begin";

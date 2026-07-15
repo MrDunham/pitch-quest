@@ -6,6 +6,7 @@ import {
   MELODY_STAR_2_COVERAGE,
   MELODY_STAR_3_COVERAGE,
   ONSET_GRACE_MS,
+  SCORING_LATENCY_MS,
 } from "../config";
 import type { ExerciseNote } from "../exercises/types";
 import { centsOff, centsOffFolded } from "../pitch/math";
@@ -20,12 +21,14 @@ export interface NoteWindow {
 }
 
 export function noteWindowMs(note: ExerciseNote, leadInBeats: number, beatMs: number, passOriginMs: number): NoteWindow {
-  const startMs = passOriginMs + (leadInBeats + note.startBeat) * beatMs;
-  const endMs = startMs + note.durationBeats * beatMs;
-  return { startMs, endMs, eligibleStartMs: Math.min(endMs, startMs + ONSET_GRACE_MS), eligibleEndMs: endMs };
+  const authoredStartMs = passOriginMs + (leadInBeats + note.startBeat) * beatMs;
+  const authoredEndMs = authoredStartMs + note.durationBeats * beatMs;
+  return eligibleWindowMs(authoredStartMs, authoredEndMs);
 }
 
-export function eligibleWindowMs(startMs: number, endMs: number): NoteWindow {
+export function eligibleWindowMs(authoredStartMs: number, authoredEndMs: number): NoteWindow {
+  const startMs = authoredStartMs + SCORING_LATENCY_MS;
+  const endMs = authoredEndMs + SCORING_LATENCY_MS;
   return { startMs, endMs, eligibleStartMs: Math.min(endMs, startMs + ONSET_GRACE_MS), eligibleEndMs: endMs };
 }
 

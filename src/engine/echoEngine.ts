@@ -4,6 +4,7 @@ import {
   ECHO_LEVEL_1_POOL,
   ECHO_LEVEL_2_POOL,
   ECHO_LEVEL_3_POOL,
+  HINT_DIRECTION_MAX_RAW_CENTS,
   GUARD_GAP_MS,
   HINT_MAX_CENTS,
   HINT_MIN_CENTS,
@@ -20,7 +21,7 @@ import { centsOff, centsOffFolded } from "../pitch/math";
 import { transposeMidisToRange, type MidiRange } from "./transpose";
 
 export type EchoLevel = 1 | 2 | 3;
-export type DirectionHint = "higher" | "lower";
+export type PitchHint = "higher" | "lower" | "find";
 export type StarAward = "empty" | "held" | "gentle";
 
 interface EchoBase {
@@ -44,11 +45,11 @@ export type EchoState =
       scoreOpensAtMs: number;
       bankedHeldMs: number;
       hitRunStartedAtMs: number | null;
-      hintCandidate: DirectionHint | null;
+      hintCandidate: PitchHint | null;
       hintCandidateSinceMs: number | null;
-      shownHint: DirectionHint | null;
+      shownHint: PitchHint | null;
     })
-  | (EchoBase & { phase: "encourage"; replayAtMs: number; heldMs: number; hint: DirectionHint | null })
+  | (EchoBase & { phase: "encourage"; replayAtMs: number; heldMs: number; hint: PitchHint | null })
   | (EchoBase & { phase: "celebrate"; nextAtMs: number; award: "held" | "gentle" })
   | (EchoBase & { phase: "roundComplete" });
 
@@ -141,21 +142,35 @@ export function effectiveHeldMs(state: EchoState, gameTimeMs: number): number {
   return state.phase === "encourage" ? state.heldMs : state.phase === "celebrate" && state.award === "held" ? HOLD_REQUIRED_MS : 0;
 }
 
-function updateHint(state: Extract<EchoState, { phase: "listening" }>, gameTimeMs: number, sungMidi: number | null, target: number): Extract<EchoState, { phase: "listening" }> {
+function clearHint(state: Extract<EchoState, { phase: "listening" }>): Extract<EchoState, { phase: "listening" }> {
+  return state.hintCandidate == null && state.hintCandidateSinceMs == null && state.shownHint == null
+    ? state
+    : { ...state, hintCandidate: null, hintCandidateSinceMs: null, shownHint: null };
+}
+
+function updateHint(
+  state: Extract<EchoState, { phase: "listening" }>,
+  gameTimeMs: number,
+  sungMidi: number | null,
+  target: number,
+  octaveAgnostic: boolean,
+): Extract<EchoState, { phase: "listening" }> {
   if (sungMidi == null) {
-    return state.hintCandidate == null ? state : { ...state, hintCandidate: null, hintCandidateSinceMs: null };
+    return clearHint(state);
   }
-  const error = centsOffFolded(sungMidi, target);
-  const magnitude = Math.abs(error);
-  if (magnitude <= HINT_MIN_CENTS || magnitude > HINT_MAX_CENTS) {
-    return state.hintCandidate == null ? state : { ...state, hintCandidate: null, hintCandidateSinceMs: null };
+  const raw = centsOff(sungMidi, target);
+  const folded = centsOffFolded(sungMidi, target);
+  const matchError = octaveAgnostic ? folded : raw;
+  const magnitude = Math.abs(matchError);
+  if (magnitude <= HIT_TOLERANCE_CENTS) return clearHint(state);
+  const candidate: PitchHint = Math.abs(raw) <= HINT_DIRECTION_MAX_RAW_CENTS && magnitude > HINT_MIN_CENTS && magnitude <= HINT_MAX_CENTS
+    ? matchError < 0 ? "higher" : "lower"
+    : "find";
+  if (state.hintCandidate !== candidate) {
+    return { ...state, hintCandidate: candidate, hintCandidateSinceMs: gameTimeMs, shownHint: null };
   }
-  const direction: DirectionHint = error < 0 ? "higher" : "lower";
-  if (state.hintCandidate !== direction) {
-    return { ...state, hintCandidate: direction, hintCandidateSinceMs: gameTimeMs };
-  }
-  if (state.shownHint !== direction && state.hintCandidateSinceMs != null && gameTimeMs - state.hintCandidateSinceMs > HINT_PERSIST_MS) {
-    return { ...state, shownHint: direction };
+  if (state.shownHint !== candidate && state.hintCandidateSinceMs != null && gameTimeMs - state.hintCandidateSinceMs > HINT_PERSIST_MS) {
+    return { ...state, shownHint: candidate };
   }
   return state;
 }
@@ -163,7 +178,7 @@ function updateHint(state: Extract<EchoState, { phase: "listening" }>, gameTimeM
 function stepListening(state: Extract<EchoState, { phase: "listening" }>, event: Extract<EchoEvent, { type: "TICK" }>): EchoState {
   const target = currentEchoTarget(state);
   if (target == null) return state;
-  let next = updateHint(state, event.gameTimeMs, event.sungMidi, target);
+  let next = updateHint(state, event.gameTimeMs, event.sungMidi, target, event.octaveAgnostic);
   if (event.gameTimeMs < next.scoreOpensAtMs) return next;
   const hit = event.sungMidi != null && Math.abs(event.octaveAgnostic ? centsOffFolded(event.sungMidi, target) : centsOff(event.sungMidi, target)) <= HIT_TOLERANCE_CENTS;
   const held = effectiveHeldMs(next, event.gameTimeMs);
