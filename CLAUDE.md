@@ -30,3 +30,7 @@ check boxes as acceptance criteria are verified.
   comet/trace rendering, SynthPitchSource, rotate overlay, and pure geometry /
   synth scheduling tests are implemented. See `docs/MILESTONES.md` for the
   browser and human checks still to run.
+- **M2 code complete, pending browser verification**: Copy Cat’s pure echo
+  reducer (tested), reference tones, Echo HUD/progress ring, target highway
+  projection, level pools, and deterministic echo demos are implemented. See
+  `docs/MILESTONES.md` for browser and human checks still to run.

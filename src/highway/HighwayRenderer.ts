@@ -23,12 +23,15 @@ import {
   HIGHWAY_TRACE_SAMPLE_MS,
   HIGHWAY_TRACE_WIDTH_PX,
   HIGHWAY_VERTICAL_PADDING_PX,
+  ECHO_TARGET_BAR_HEIGHT_RATIO,
+  ECHO_TARGET_BAR_RADIUS_PX,
+  ECHO_TARGET_BAR_WIDTH_PX,
   NOW_X_FRAC,
   PX_PER_SEC,
   TRACE_SECONDS,
 } from "../config";
 import { getGameTimeMs } from "../engine/clock";
-import { getRuntimeSnapshot, type RuntimeSnapshot } from "../engine/runtime";
+import { getRuntimeSnapshot, type EchoRuntimeSnapshot, type RuntimeSnapshot } from "../engine/runtime";
 import {
   appendTrace,
   createTraceRing,
@@ -157,8 +160,9 @@ export class HighwayRenderer {
   private recordTrace(nowMs: number, snapshot: Readonly<RuntimeSnapshot>): void {
     if (nowMs - this.lastTraceSampleMs < HIGHWAY_TRACE_SAMPLE_MS) return;
     this.lastTraceSampleMs = nowMs;
-    const voiced = snapshot.raw != null && snapshot.midi != null;
-    appendTrace(this.trace, nowMs, snapshot.midi ?? 0, voiced);
+    const midi = this.traceMidi(snapshot);
+    const voiced = snapshot.raw != null && midi != null;
+    appendTrace(this.trace, nowMs, midi ?? 0, voiced);
   }
 
   private draw(nowMs: number, dtMs: number, snapshot: Readonly<RuntimeSnapshot>): void {
@@ -167,7 +171,9 @@ export class HighwayRenderer {
     ctx.fillStyle = COLORS.bg;
     ctx.fillRect(0, 0, this.width, this.height);
     this.drawGrid();
+    this.drawTargetBar(snapshot.echo);
     this.drawTrace(nowMs);
+    this.drawNowMarker();
     this.updateHold(nowMs, snapshot);
     this.drawComet(snapshot);
     this.updateAndDrawSparkles(nowMs, dtMs);
@@ -192,11 +198,44 @@ export class HighwayRenderer {
         ctx.fillText(label, HIGHWAY_VERTICAL_PADDING_PX, y);
       }
     }
+  }
+
+  private drawNowMarker(): void {
+    const ctx = this.ctx;
     ctx.strokeStyle = COLORS.accent;
     ctx.beginPath();
     ctx.moveTo(this.nowX, 0);
     ctx.lineTo(this.nowX, this.height);
     ctx.stroke();
+  }
+
+  private drawTargetBar(echo: Readonly<EchoRuntimeSnapshot>): void {
+    if (!echo.targetVisible || echo.targetMidi == null) return;
+    const ctx = this.ctx;
+    const width = ECHO_TARGET_BAR_WIDTH_PX;
+    const laneHeight = Math.abs(midiToHighwayY(echo.targetMidi + 1, this.bounds) - midiToHighwayY(echo.targetMidi, this.bounds));
+    const height = laneHeight * ECHO_TARGET_BAR_HEIGHT_RATIO;
+    const x = this.nowX - width / 2;
+    const y = midiToHighwayY(echo.targetMidi, this.bounds) - height / 2;
+    ctx.fillStyle = COLORS.target;
+    ctx.beginPath();
+    ctx.roundRect(x, y, width, height, ECHO_TARGET_BAR_RADIUS_PX);
+    ctx.fill();
+    if (echo.holdProgress01 > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(x, y, width, height, ECHO_TARGET_BAR_RADIUS_PX);
+      ctx.clip();
+      ctx.fillStyle = COLORS.targetHit;
+      ctx.fillRect(x, y, width * echo.holdProgress01, height);
+      ctx.restore();
+    }
+    ctx.fillStyle = COLORS.text;
+    ctx.font = HIGHWAY_GRID_FONT;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "center";
+    ctx.fillText(echo.targetLabel, this.nowX, y + height / 2);
+    ctx.textAlign = "start";
   }
 
   private drawTrace(nowMs: number): void {
@@ -244,7 +283,7 @@ export class HighwayRenderer {
   }
 
   private updateHold(nowMs: number, snapshot: Readonly<RuntimeSnapshot>): void {
-    const midi = snapshot.raw != null ? snapshot.midi : null;
+    const midi = snapshot.raw != null ? this.traceMidi(snapshot) : null;
     if (midi == null) {
       this.holdAnchor = null;
       this.sparkledThisHold = false;
@@ -263,7 +302,7 @@ export class HighwayRenderer {
   }
 
   private drawComet(snapshot: Readonly<RuntimeSnapshot>): void {
-    const midi = snapshot.raw != null ? snapshot.midi : null;
+    const midi = snapshot.raw != null ? this.traceMidi(snapshot) : null;
     if (midi == null) return;
     const y = midiToHighwayY(midi, this.bounds, true);
     const ctx = this.ctx;
@@ -294,6 +333,10 @@ export class HighwayRenderer {
       ctx.fillText(midi > HIGHWAY_MAX_MIDI ? "⌃" : "⌄", this.nowX, y);
       ctx.textAlign = "start";
     }
+  }
+
+  private traceMidi(snapshot: Readonly<RuntimeSnapshot>): number | null {
+    return snapshot.echo.active ? snapshot.echo.sungDisplayMidi : snapshot.midi;
   }
 
   private spawnSparkles(y: number, nowMs: number): void {

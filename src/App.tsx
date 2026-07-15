@@ -1,32 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { TonePlayer } from "./audio/tones";
 import { createPitchSource, parseDemoParams } from "./demo";
-import { setPitchSource, startPitchSource, stopPitchSource } from "./engine/runtime";
-import { FakePitchSource } from "./pitch/FakePitchSource";
+import { getEchoTargetMidi, setPitchSource, startPitchSource, stopPitchSource } from "./engine/runtime";
 import { classifyMicError, MicPitchSource, type MicErrorKind } from "./pitch/MicPitchSource";
 import type { PitchSource } from "./pitch/PitchSource";
 import { Home } from "./screens/Home";
 import { MicGate } from "./screens/MicGate";
 import { Playground } from "./screens/Playground";
+import { Echo } from "./screens/Echo";
 import { Tuner } from "./screens/Tuner";
 
-type Screen = "home" | "playground" | "tuner" | "micgate";
+type Screen = "home" | "playground" | "echo" | "tuner" | "micgate";
 
 export default function App() {
   const demo = useMemo(() => parseDemoParams(), []);
-  const sourceRef = useRef<PitchSource | null>(demo.behavior ? createPitchSource(demo.behavior) : null);
+  const sourceRef = useRef<PitchSource | null>(demo.behavior ? createPitchSource(demo.behavior, getEchoTargetMidi) : null);
+  const tonePlayerRef = useRef(new TonePlayer());
   const sourceGeneration = useRef(0);
+  const requestedDestination = useRef<"playground" | "echo">("playground");
   const [screen, setScreen] = useState<Screen>(
-    demo.experience === "tuner" ? "tuner" : demo.experience === "playground" || demo.experience === "echo" ? "playground" : "home",
+    demo.experience === "tuner" ? "tuner" : demo.experience === "echo" ? "echo" : demo.experience === "playground" ? "playground" : "home",
   );
   const [micError, setMicError] = useState<MicErrorKind>("other");
-
-  const destinationScreen: Screen = demo.experience === "tuner" ? "tuner" : "playground";
 
   function stopOwnedSource(): void {
     sourceGeneration.current++;
     sourceRef.current?.stop();
     sourceRef.current = null;
     stopPitchSource();
+    tonePlayerRef.current.close();
   }
 
   // iOS: never leave the mic (and its orange in-use dot) held on page exit.
@@ -35,13 +37,21 @@ export default function App() {
       stopOwnedSource();
     };
     window.addEventListener("pagehide", onHide);
-    return () => window.removeEventListener("pagehide", onHide);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      sourceGeneration.current++;
+      sourceRef.current?.stop();
+      stopPitchSource();
+      tonePlayerRef.current.close();
+    };
   }, []);
 
-  async function startWithMic() {
+  async function startWithMic(destination: "playground" | "echo" = requestedDestination.current) {
+    requestedDestination.current = destination;
     const generation = ++sourceGeneration.current;
     sourceRef.current?.stop();
     stopPitchSource();
+    tonePlayerRef.current.close();
     const src = new MicPitchSource();
     // Own the source before awaiting: pagehide and a second tap can now tear
     // down this exact pending stream/context instead of leaving it orphaned.
@@ -53,7 +63,8 @@ export default function App() {
         src.stop();
         return;
       }
-      setScreen(destinationScreen);
+      if (destination === "echo") void tonePlayerRef.current.prepare();
+      setScreen(destination);
     } catch (err) {
       src.stop();
       if (generation !== sourceGeneration.current || sourceRef.current !== src) return;
@@ -68,7 +79,10 @@ export default function App() {
     const generation = ++sourceGeneration.current;
     sourceRef.current?.stop();
     stopPitchSource();
-    const src = new FakePitchSource("sweep");
+    tonePlayerRef.current.close();
+    const src = requestedDestination.current === "echo"
+      ? createPitchSource("perfect", getEchoTargetMidi)
+      : createPitchSource("sweep");
     sourceRef.current = src;
     setPitchSource(src);
     try {
@@ -77,7 +91,7 @@ export default function App() {
         src.stop();
         return;
       }
-      setScreen(destinationScreen);
+      setScreen(requestedDestination.current);
     } catch {
       src.stop();
       if (generation !== sourceGeneration.current || sourceRef.current !== src) return;
@@ -94,7 +108,7 @@ export default function App() {
   }
 
   if (screen === "micgate") {
-    return <MicGate kind={micError} onRetry={startWithMic} onDemo={() => void startWithoutMic()} />;
+    return <MicGate kind={micError} onRetry={() => void startWithMic()} onDemo={() => void startWithoutMic()} />;
   }
   if (screen === "tuner") {
     return <Tuner getSource={() => sourceRef.current} debug={demo.debug} onExit={goHome} />;
@@ -102,5 +116,8 @@ export default function App() {
   if (screen === "playground") {
     return <Playground getSource={() => sourceRef.current} onExit={goHome} autoBegin={demo.behavior != null} />;
   }
-  return <Home onStart={startWithMic} />;
+  if (screen === "echo") {
+    return <Echo getSource={() => sourceRef.current} player={tonePlayerRef.current} onExit={goHome} autoBegin={demo.behavior != null} demoRound={demo.experience === "echo"} />;
+  }
+  return <Home onStart={(destination) => void startWithMic(destination)} />;
 }

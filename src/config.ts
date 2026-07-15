@@ -29,10 +29,20 @@ export const LISTEN_WINDOW_MS = 6000;
 export const HOLD_REQUIRED_MS = 1000; // cumulative in-tolerance time to succeed
 export const MAX_RETRIES = 2; // then gentle success anyway
 export const NOTES_PER_ROUND = 5;
+export const ECHO_CELEBRATE_MS = 1_100;
+export const ECHO_ENCOURAGE_MS = 1_400;
+export const ECHO_LEVEL_1_POOL = [60, 64, 67] as const;
+export const ECHO_LEVEL_2_POOL = [60, 62, 64, 67, 69, 72] as const;
+export const ECHO_LEVEL_3_POOL = [57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76] as const;
 
 // Reference tones
 export const TONE_GAIN = 0.5;
 export const TONE_LOWPASS_HZ = 2000;
+export const TONE_ATTACK_MS = 20;
+export const TONE_RELEASE_MS = 150;
+export const SUCCESS_CHIME_MIDI = [72, 79] as const;
+export const SUCCESS_CHIME_MS = 450;
+export const SUCCESS_CHIME_GAIN_RATIO = 0.35;
 
 // Highway
 export const PX_PER_SEC = 110;
@@ -63,6 +73,11 @@ export const COMET_SPARKLE_RADIUS_RATIO = 0.35;
 export const HIGHWAY_GRID_LINE_WIDTH_PX = 1;
 export const HIGHWAY_GRID_FONT = "700 13px ui-rounded, system-ui, sans-serif";
 export const HIGHWAY_DIRECTION_FONT = "700 20px ui-rounded, system-ui, sans-serif";
+export const ECHO_TARGET_BAR_WIDTH_PX = 180;
+export const ECHO_TARGET_BAR_HEIGHT_RATIO = 0.8;
+export const ECHO_TARGET_BAR_RADIUS_PX = 12;
+export const ECHO_PROGRESS_RING_PX = 136;
+export const ECHO_PROGRESS_RING_STROKE_PX = 14;
 
 export const SYNTH_MELODY_MIDI = [57, 60, 64, 69, 64, 60] as const;
 export const SYNTH_NOTE_MS = 1_400;

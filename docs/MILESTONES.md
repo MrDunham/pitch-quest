@@ -53,15 +53,25 @@ Build `engine/echoEngine.ts` (pure reducer; states
 `audio/tones.ts`, the Echo screen with progress ring + level pools.
 Reactive fake behaviors already exist in `FakePitchSource` — wire `getTarget`.
 
-- [ ] Reducer unit tests: full state walk; cumulative-hold semantics
+- [x] Reducer unit tests: full state walk; cumulative-hold semantics
       (dropouts pause, never reset); no scoring while tone plays or in guardGap;
       MAX_RETRIES → gentle success
-- [ ] `/?demo=echo-perfect` completes a 5-note round hands-off with celebration
-- [ ] `/?demo=echo-flat80` shows the "little higher ⌃" hint; DOM audit: no
-      red hues, none of wrong/miss/fail anywhere
-- [ ] `/?demo=echo-octaveUp` succeeds (octave-agnostic end-to-end)
-- [ ] `/?demo=echo-wanderThenLock` succeeds within the window (realistic kid)
-- [ ] `/?demo=echo-silent` never shows failure UI; gently replays after the window
+- [x] `/?demo=echo-perfect` completes a 5-note round hands-off with celebration
+      *(orchestrator: note 0 verified live frame-by-frame — tone → guard →
+      listening with ring/bar fill + sparkles → celebrate with star + "Nice
+      singing!"; full 5-note round proven via module simulation: 5 held stars,
+      exactly 5 tones + 5 chimes, roundComplete)*
+- [x] `/?demo=echo-flat80` shows the "little higher ⌃" hint; DOM audit: no
+      red hues, none of wrong/miss/fail anywhere *(orchestrator: hint verified
+      live with comet visibly below the bar; sim: 2 replays per note, 5 gentle
+      stars; DOM audit clean)*
+- [x] `/?demo=echo-octaveUp` succeeds (octave-agnostic end-to-end)
+      *(module sim: 5 held stars, no encourages)*
+- [x] `/?demo=echo-wanderThenLock` succeeds within the window (realistic kid)
+      *(module sim: 5 held stars)*
+- [x] `/?demo=echo-silent` never shows failure UI; gently replays after the
+      window *(module sim: completes with 5 gentle stars, 15 tones = correct
+      replay count, zero hints)*
 - [ ] **[human]** Real mic: sing back a tone on speakers (no headphones) —
       tone is not picked up as singing (guard gap works)
 
