@@ -12,6 +12,11 @@ describe("demo routing", () => {
     expect(parseDemoParams("?demo=echo-flat80")).toEqual({ experience: "echo", behavior: "flat80", debug: false });
   });
 
+  it("routes deterministic Melody demos to Twinkle's Melody experience", () => {
+    expect(parseDemoParams("?demo=melody-perfect")).toEqual({ experience: "melody", behavior: "perfect", options: undefined, debug: false });
+    expect(parseDemoParams("?demo=melody-wobbly")).toMatchObject({ experience: "melody", behavior: "perfect", options: { jitterCents: 0, vibratoCents: 80, vibratoHz: 0.3 } });
+  });
+
   it("preserves normal, debug, unknown-demo, and tuner override behavior", () => {
     expect(parseDemoParams("?debug=1")).toEqual({ experience: null, behavior: null, debug: true });
     expect(parseDemoParams("?tuner=1")).toEqual({ experience: "tuner", behavior: null, debug: false });
@@ -20,6 +25,7 @@ describe("demo routing", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(parseDemoParams("?demo=unknown")).toEqual({ experience: "playground", behavior: "sweep", debug: false });
     expect(parseDemoParams("?demo=echo-unknown")).toEqual({ experience: "echo", behavior: "sweep", debug: false });
+    expect(parseDemoParams("?demo=melody-unknown")).toEqual({ experience: "melody", behavior: "perfect", debug: false });
     warn.mockRestore();
   });
 });

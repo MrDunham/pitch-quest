@@ -1,4 +1,4 @@
-export function Home({ onStart }: { onStart: (destination: "playground" | "echo") => void }) {
+export function Home({ onStart, onSongs }: { onStart: (destination: "playground" | "echo") => void; onSongs: () => void }) {
   return (
     <div className="screen">
       <div className="home-art">🎤✨</div>
@@ -7,6 +7,7 @@ export function Home({ onStart }: { onStart: (destination: "playground" | "echo"
       <div className="home-choices">
         <button className="big-btn" onClick={() => onStart("playground")}>🎤 Playground</button>
         <button className="big-btn" onClick={() => onStart("echo")}>👂 Copy Cat</button>
+        <button className="big-btn" onClick={onSongs}>🎵 Songs</button>
       </div>
       <p className="hint">You’ll be asked to allow the microphone 🎙️</p>
     </div>

@@ -26,12 +26,17 @@ import {
   ECHO_TARGET_BAR_HEIGHT_RATIO,
   ECHO_TARGET_BAR_RADIUS_PX,
   ECHO_TARGET_BAR_WIDTH_PX,
+  MELODY_BAR_ACTIVE_GLOW_PX,
+  MELODY_BAR_HEIGHT_RATIO,
+  MELODY_BAR_PASSED_ALPHA,
+  MELODY_BAR_RADIUS_PX,
+  MELODY_BAR_UPCOMING_ALPHA,
   NOW_X_FRAC,
   PX_PER_SEC,
   TRACE_SECONDS,
 } from "../config";
 import { getGameTimeMs } from "../engine/clock";
-import { getRuntimeSnapshot, type EchoRuntimeSnapshot, type RuntimeSnapshot } from "../engine/runtime";
+import { getRuntimeSnapshot, type EchoRuntimeSnapshot, type MelodyRuntimeSnapshot, type RuntimeSnapshot } from "../engine/runtime";
 import {
   appendTrace,
   createTraceRing,
@@ -73,6 +78,8 @@ export class HighwayRenderer {
   private sparkledThisHold = false;
   private resizeObserver: ResizeObserver | null = null;
   private labels: string[] = [];
+  private melodyRangeToken = -1;
+  private usingMelodyBounds = false;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -120,17 +127,12 @@ export class HighwayRenderer {
     this.width = rect.width;
     this.height = rect.height;
     this.nowX = this.width * NOW_X_FRAC;
-    this.bounds = {
-      minMidi: HIGHWAY_MIN_MIDI,
-      maxMidi: HIGHWAY_MAX_MIDI,
-      top: HIGHWAY_VERTICAL_PADDING_PX,
-      bottom: this.height - HIGHWAY_VERTICAL_PADDING_PX,
-    };
+    this.applyBounds(HIGHWAY_MIN_MIDI, HIGHWAY_MAX_MIDI);
+    // The next frame must restore the melody's exercise-specific range after
+    // this default reset (for example after a device rotation).
+    this.usingMelodyBounds = false;
+    this.melodyRangeToken = -1;
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.labels = [];
-    for (let midi = HIGHWAY_MIN_MIDI; midi <= HIGHWAY_MAX_MIDI; midi++) {
-      if (midi % 12 === 0) this.labels[midi] = `C${Math.floor(midi / 12) - 1}`;
-    }
   };
 
   destroy(): void {
@@ -152,6 +154,7 @@ export class HighwayRenderer {
     const dtMs = this.previousGameTimeMs == null ? 0 : Math.max(0, gameTimeMs - this.previousGameTimeMs);
     this.previousGameTimeMs = gameTimeMs;
     const snapshot = this.readRuntime();
+    this.updateBoundsForRuntime(snapshot.melody);
     this.recordTrace(gameTimeMs, snapshot);
     this.draw(gameTimeMs, dtMs, snapshot);
     this.frameId = requestAnimationFrame(this.frame);
@@ -171,7 +174,8 @@ export class HighwayRenderer {
     ctx.fillStyle = COLORS.bg;
     ctx.fillRect(0, 0, this.width, this.height);
     this.drawGrid();
-    this.drawTargetBar(snapshot.echo);
+    if (snapshot.melody.active) this.drawMelodyBars(snapshot.melody);
+    else this.drawTargetBar(snapshot.echo);
     this.drawTrace(nowMs);
     this.drawNowMarker();
     this.updateHold(nowMs, snapshot);
@@ -184,7 +188,7 @@ export class HighwayRenderer {
     ctx.lineWidth = HIGHWAY_GRID_LINE_WIDTH_PX;
     ctx.font = HIGHWAY_GRID_FONT;
     ctx.textBaseline = "middle";
-    for (let midi = HIGHWAY_MIN_MIDI; midi <= HIGHWAY_MAX_MIDI; midi++) {
+    for (let midi = this.bounds.minMidi; midi <= this.bounds.maxMidi; midi++) {
       const y = midiToHighwayY(midi, this.bounds);
       const isC = midi % 12 === 0;
       ctx.strokeStyle = isC ? COLORS.gridC : COLORS.grid;
@@ -263,7 +267,7 @@ export class HighwayRenderer {
           this.bounds,
           HIGHWAY_PEN_UP_GAP_MS,
         );
-      if (!voiced || midi < HIGHWAY_MIN_MIDI || midi > HIGHWAY_MAX_MIDI) {
+      if (!voiced || midi < this.bounds.minMidi || midi > this.bounds.maxMidi) {
         previousIndex = index;
         hasPath = false;
       } else if (connected && hasPath) {
@@ -326,17 +330,79 @@ export class HighwayRenderer {
       Math.PI * 2,
     );
     ctx.fill();
-    if (midi > HIGHWAY_MAX_MIDI || midi < HIGHWAY_MIN_MIDI) {
+    if (midi > this.bounds.maxMidi || midi < this.bounds.minMidi) {
       ctx.fillStyle = COLORS.muted;
       ctx.font = HIGHWAY_DIRECTION_FONT;
       ctx.textAlign = "center";
-      ctx.fillText(midi > HIGHWAY_MAX_MIDI ? "⌃" : "⌄", this.nowX, y);
+      ctx.fillText(midi > this.bounds.maxMidi ? "⌃" : "⌄", this.nowX, y);
       ctx.textAlign = "start";
     }
   }
 
   private traceMidi(snapshot: Readonly<RuntimeSnapshot>): number | null {
-    return snapshot.echo.active ? snapshot.echo.sungDisplayMidi : snapshot.midi;
+    return snapshot.melody.active ? snapshot.melody.sungDisplayMidi : snapshot.echo.active ? snapshot.echo.sungDisplayMidi : snapshot.midi;
+  }
+
+  private applyBounds(minMidi: number, maxMidi: number): void {
+    this.bounds = { minMidi, maxMidi, top: HIGHWAY_VERTICAL_PADDING_PX, bottom: this.height - HIGHWAY_VERTICAL_PADDING_PX };
+    this.labels = [];
+    for (let midi = minMidi; midi <= maxMidi; midi++) {
+      if (midi % 12 === 0) this.labels[midi] = `C${Math.floor(midi / 12) - 1}`;
+    }
+  }
+
+  private updateBoundsForRuntime(melody: Readonly<MelodyRuntimeSnapshot>): void {
+    if (melody.active) {
+      if (!this.usingMelodyBounds || this.melodyRangeToken !== melody.rangeToken) {
+        this.usingMelodyBounds = true;
+        this.melodyRangeToken = melody.rangeToken;
+        this.applyBounds(melody.minMidi, melody.maxMidi);
+      }
+    } else if (this.usingMelodyBounds) {
+      this.usingMelodyBounds = false;
+      this.applyBounds(HIGHWAY_MIN_MIDI, HIGHWAY_MAX_MIDI);
+    }
+  }
+
+  private drawMelodyBars(melody: Readonly<MelodyRuntimeSnapshot>): void {
+    const ctx = this.ctx;
+    for (let i = 0; i < melody.barCount; i++) {
+      const bar = melody.bars[i];
+      const x = this.nowX + bar.startOffsetPx + melody.scrollOffsetPx;
+      const width = bar.widthPx;
+      if (x + width < 0 || x > this.width) continue;
+      const laneHeight = Math.abs(midiToHighwayY(bar.midi + 1, this.bounds) - midiToHighwayY(bar.midi, this.bounds));
+      const height = laneHeight * MELODY_BAR_HEIGHT_RATIO;
+      const y = midiToHighwayY(bar.midi, this.bounds) - height / 2;
+      ctx.globalAlpha = bar.passed ? MELODY_BAR_PASSED_ALPHA : MELODY_BAR_UPCOMING_ALPHA;
+      ctx.fillStyle = COLORS.target;
+      ctx.beginPath();
+      ctx.roundRect(x, y, width, height, MELODY_BAR_RADIUS_PX);
+      ctx.fill();
+      const fullListen = bar.listenLit ? 1 : 0;
+      const fill = Math.min(1, Math.max(0, Math.max(bar.fill01, fullListen)));
+      if (fill > 0) {
+        if (bar.active) {
+          ctx.shadowColor = COLORS.targetHit;
+          ctx.shadowBlur = MELODY_BAR_ACTIVE_GLOW_PX;
+        }
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(x, y, width, height, MELODY_BAR_RADIUS_PX);
+        ctx.clip();
+        ctx.fillStyle = bar.listenLit || bar.active || bar.medal === "gold" ? COLORS.targetHit : bar.medal === "silver" ? COLORS.targetSilver : COLORS.targetNeutralFill;
+        ctx.fillRect(x, y, width * fill, height);
+        ctx.restore();
+        ctx.shadowBlur = 0;
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = COLORS.text;
+      ctx.font = HIGHWAY_GRID_FONT;
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "center";
+      ctx.fillText(bar.label, x + width / 2, y + height / 2);
+      ctx.textAlign = "start";
+    }
   }
 
   private spawnSparkles(y: number, nowMs: number): void {

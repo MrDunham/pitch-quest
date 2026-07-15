@@ -44,6 +44,17 @@ export const SUCCESS_CHIME_MIDI = [72, 79] as const;
 export const SUCCESS_CHIME_MS = 450;
 export const SUCCESS_CHIME_GAIN_RATIO = 0.35;
 
+// Melody (M3)
+export const COUNT_IN_TICK_MIDI = 84;
+export const COUNT_IN_TICK_MS = 70;
+export const COUNT_IN_TICK_GAIN_RATIO = 0.18;
+export const MELODY_LISTEN_GAP_MS = 40;
+export const MELODY_SILVER_COVERAGE = 0.4;
+export const MELODY_GOLD_COVERAGE = 0.7;
+export const MELODY_STAR_1_COVERAGE = 0.25;
+export const MELODY_STAR_2_COVERAGE = 0.5;
+export const MELODY_STAR_3_COVERAGE = 0.75;
+
 // Highway
 export const PX_PER_SEC = 110;
 export const NOW_X_FRAC = 0.25;
@@ -78,6 +89,13 @@ export const ECHO_TARGET_BAR_HEIGHT_RATIO = 0.8;
 export const ECHO_TARGET_BAR_RADIUS_PX = 12;
 export const ECHO_PROGRESS_RING_PX = 136;
 export const ECHO_PROGRESS_RING_STROKE_PX = 14;
+export const MELODY_BAR_HEIGHT_RATIO = 0.8;
+export const MELODY_BAR_RADIUS_PX = 10;
+export const MELODY_BAR_UPCOMING_ALPHA = 0.72;
+export const MELODY_BAR_PASSED_ALPHA = 0.95;
+export const MELODY_BAR_ACTIVE_GLOW_PX = 10;
+export const MELODY_WOBBLY_DRIFT_CENTS = 80;
+export const MELODY_WOBBLY_DRIFT_HZ = 0.3;
 
 export const SYNTH_MELODY_MIDI = [57, 60, 64, 69, 64, 60] as const;
 export const SYNTH_NOTE_MS = 1_400;
@@ -104,6 +122,8 @@ export const COLORS = {
   glow: "#ffd75e",
   target: "#4a548f",
   targetHit: "#ffd75e",
+  targetSilver: "#c7d0e8",
+  targetNeutralFill: "#6873ad",
   accent: "#8b7bff",
 } as const;
 

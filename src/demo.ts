@@ -1,15 +1,17 @@
-import type { FakeBehavior } from "./pitch/FakePitchSource";
+import type { FakeBehavior, FakeOptions } from "./pitch/FakePitchSource";
 import { FakePitchSource } from "./pitch/FakePitchSource";
 import type { PitchSource } from "./pitch/PitchSource";
 import { SynthPitchSource } from "./pitch/SynthPitchSource";
+import { MELODY_WOBBLY_DRIFT_CENTS, MELODY_WOBBLY_DRIFT_HZ } from "./config";
 
 export type DemoMode = FakeBehavior | "synth";
-export type DemoExperience = "playground" | "echo" | "tuner";
+export type DemoExperience = "playground" | "echo" | "melody" | "tuner";
 
 export interface DemoConfig {
   /** null = normal app (real microphone flow). */
   experience: DemoExperience | null;
   behavior: DemoMode | null;
+  options?: FakeOptions;
   debug: boolean;
 }
 
@@ -37,6 +39,18 @@ export function parseDemoParams(search: string = window.location.search): DemoCo
   const tuner = params.get("tuner") === "1";
   if (raw == null) return { experience: tuner ? "tuner" : null, behavior: null, debug };
   if (raw === "synth") return { experience: tuner ? "tuner" : "playground", behavior: "synth", debug };
+  if (raw === "melody-perfect" || raw === "melody-wobbly") {
+    return {
+      experience: tuner ? "tuner" : "melody",
+      behavior: "perfect",
+      options: raw === "melody-wobbly" ? { jitterCents: 0, vibratoCents: MELODY_WOBBLY_DRIFT_CENTS, vibratoHz: MELODY_WOBBLY_DRIFT_HZ } : undefined,
+      debug,
+    };
+  }
+  if (raw.startsWith("melody-")) {
+    console.warn(`[demo] unknown demo "${raw}" — falling back to "melody-perfect"`);
+    return { experience: tuner ? "tuner" : "melody", behavior: "perfect", debug };
+  }
   const echo = raw.startsWith("echo-");
   const name = (echo ? raw.slice(5) : raw) as FakeBehavior;
   if (!BEHAVIORS.includes(name)) {
@@ -50,6 +64,7 @@ export function parseDemoParams(search: string = window.location.search): DemoCo
 export function createPitchSource(
   behavior: DemoMode,
   getTarget: () => number | null = () => null,
+  options?: FakeOptions,
 ): PitchSource {
-  return behavior === "synth" ? new SynthPitchSource() : new FakePitchSource(behavior, getTarget);
+  return behavior === "synth" ? new SynthPitchSource() : new FakePitchSource(behavior, getTarget, options);
 }

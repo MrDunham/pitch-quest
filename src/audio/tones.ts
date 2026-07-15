@@ -1,4 +1,8 @@
 import {
+  COUNT_IN_TICK_GAIN_RATIO,
+  COUNT_IN_TICK_MIDI,
+  COUNT_IN_TICK_MS,
+  MELODY_LISTEN_GAP_MS,
   SUCCESS_CHIME_GAIN_RATIO,
   SUCCESS_CHIME_MIDI,
   SUCCESS_CHIME_MS,
@@ -66,6 +70,17 @@ export class TonePlayer {
     this.reference = voice;
   }
 
+  playCountTick(toneVolume: number, soundOn: boolean): void {
+    if (!soundOn || !this.context || this.context.state !== "running") return;
+    this.createVoice(COUNT_IN_TICK_MIDI, TONE_GAIN * toneVolume * COUNT_IN_TICK_GAIN_RATIO, COUNT_IN_TICK_MS);
+  }
+
+  playMelodyNote(midi: number, durationMs: number, toneVolume: number, soundOn: boolean): void {
+    this.stopReference();
+    if (!soundOn || !this.context || this.context.state !== "running") return;
+    this.reference = this.createVoice(midi, TONE_GAIN * toneVolume, Math.max(0, durationMs - MELODY_LISTEN_GAP_MS));
+  }
+
   playSuccess(toneVolume: number, soundOn: boolean): void {
     if (!soundOn || !this.context || this.context.state !== "running") return;
     for (const midi of SUCCESS_CHIME_MIDI) this.createVoice(midi, TONE_GAIN * toneVolume * SUCCESS_CHIME_GAIN_RATIO, SUCCESS_CHIME_MS);
@@ -125,7 +140,7 @@ export class TonePlayer {
     return voice;
   }
 
-  private stopReference(): void {
+  stopReference(): void {
     if (!this.reference) return;
     this.stopVoice(this.reference);
     this.reference = null;

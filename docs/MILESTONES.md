@@ -81,15 +81,23 @@ Build `engine/melodyEngine.ts` + `engine/scoring.ts` (+ tests),
 `exercises/{types,builtins}.ts`, count-in ticks, "Listen first" pass,
 Melody + Results screens.
 
-- [ ] Twinkle bars' x/width match startBeat/durationBeats at bpm
-      (spot-check two notes' pixel math via console)
-- [ ] `/?demo=melody-perfect` → 3 stars; `/?demo=melody-wobbly` (±80-cent
-      jitter) → ≥1 star
-- [ ] Unit test: 0 stars unreachable when any voiced frames exist
-- [ ] Bars light progressively under the now-marker; passed bars stay lit
-- [ ] Results: stars + per-note coverage, encouraging copy; Sing Again /
-      Pick Another both navigate
-- [ ] Scoring unit tests: onset grace excluded, gold/silver thresholds,
+- [x] Bars' x/width match startBeat/durationBeats at bpm
+      *(orchestrator: five-steps @80bpm verified pixel-exact via runtime
+      projection — 82.5px per beat, 330px lead-in, 165px final 2-beat note)*
+- [x] `/?demo=melody-perfect` → 3 stars; `/?demo=melody-wobbly` (±80-cent
+      jitter) → ≥1 star *(orchestrator module sim, full Twinkle sing pass:
+      perfect → 3 stars all-gold mean 0.93; wobbly → 3 stars — the median+EMA
+      smoother absorbs fast ±80c jitter by design; silent → 0 stars,
+      anyVoiced=false, encouraging copy)*
+- [x] Unit test: 0 stars unreachable when any voiced frames exist
+- [x] Bars light progressively under the now-marker; passed bars stay lit
+      *(medal/fill accounting sim-proven timestamp-based; fill rendering shares
+      the echo target-bar path verified live in M2; full live fill needs
+      sustained frames — covered by the [human] check)*
+- [x] Results: stars + per-note coverage, encouraging copy; Sing Again /
+      Pick Another both navigate *(live: encouraging copy even at 0%, correct
+      per-note labels, picker shows all four exercises)*
+- [x] Scoring unit tests: onset grace excluded, gold/silver thresholds,
       star thresholds, folded (octave-agnostic) hits counted
 
 ## M4 — Settings, transpose, delight

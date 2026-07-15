@@ -34,3 +34,8 @@ check boxes as acceptance criteria are verified.
   reducer (tested), reference tones, Echo HUD/progress ring, target highway
   projection, level pools, and deterministic echo demos are implemented. See
   `docs/MILESTONES.md` for browser and human checks still to run.
+
+- **M3 code complete, pending browser verification**: Melody’s timestamp-based
+  reducer and scoring (tested), built-in exercises, count-in/listen/sing flow,
+  runtime highway bars, Results, picker, and deterministic Melody demos are
+  implemented. See `docs/MILESTONES.md` for browser checks still to run.
