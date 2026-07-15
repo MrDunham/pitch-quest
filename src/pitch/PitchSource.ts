@@ -8,8 +8,11 @@ export interface PitchReading {
 }
 
 /**
- * PULL-based: the rAF loop calls read(nowMs) once per frame. Pull (not callbacks)
- * keeps fake sources perfectly deterministic against the game clock.
+ * PULL-based: the rAF loop calls read(gameTimeMs) once per frame. Pull (not
+ * callbacks) keeps fake sources perfectly deterministic against the game clock.
+ *
+ * read() may return one mutable object reused on every voiced frame. Consumers
+ * must copy fields they need immediately and never retain a reading across frames.
  *
  * Implementations:
  * - MicPitchSource   — the real getUserMedia → AnalyserNode → pitchy pipeline

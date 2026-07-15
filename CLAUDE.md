@@ -26,4 +26,7 @@ check boxes as acceptance criteria are verified.
 
 - **M0 complete**: scaffold, pitch math + smoothing (tested), PitchSource
   abstraction (Mic + Fake), demo routing, tuner screen.
-- **Next: M1** (highway canvas + comet + SynthPitchSource) — see `docs/MILESTONES.md`.
+- **M1 code complete, pending browser verification**: Playground highway canvas,
+  comet/trace rendering, SynthPitchSource, rotate overlay, and pure geometry /
+  synth scheduling tests are implemented. See `docs/MILESTONES.md` for the
+  browser and human checks still to run.

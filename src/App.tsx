@@ -1,74 +1,106 @@
-import { useEffect, useMemo, useState } from "react";
-import { parseDemoParams } from "./demo";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPitchSource, parseDemoParams } from "./demo";
+import { setPitchSource, startPitchSource, stopPitchSource } from "./engine/runtime";
 import { FakePitchSource } from "./pitch/FakePitchSource";
 import { classifyMicError, MicPitchSource, type MicErrorKind } from "./pitch/MicPitchSource";
 import type { PitchSource } from "./pitch/PitchSource";
 import { Home } from "./screens/Home";
 import { MicGate } from "./screens/MicGate";
+import { Playground } from "./screens/Playground";
 import { Tuner } from "./screens/Tuner";
 
-// Module singleton: survives React 18 StrictMode double-mounts, and there is
-// only ever one live source (starting a new one always stops the old one).
-let activeSource: PitchSource | null = null;
-
-function swapSource(next: PitchSource | null): void {
-  activeSource?.stop();
-  activeSource = next;
-}
-
-type Screen = "home" | "tuner" | "micgate";
+type Screen = "home" | "playground" | "tuner" | "micgate";
 
 export default function App() {
   const demo = useMemo(() => parseDemoParams(), []);
-  const [screen, setScreen] = useState<Screen>(demo.behavior ? "tuner" : "home");
+  const sourceRef = useRef<PitchSource | null>(demo.behavior ? createPitchSource(demo.behavior) : null);
+  const sourceGeneration = useRef(0);
+  const [screen, setScreen] = useState<Screen>(
+    demo.experience === "tuner" ? "tuner" : demo.experience === "playground" || demo.experience === "echo" ? "playground" : "home",
+  );
   const [micError, setMicError] = useState<MicErrorKind>("other");
 
-  // Demo mode auto-starts with a fake source — no mic, no permission prompt.
-  useEffect(() => {
-    if (demo.behavior && !activeSource) {
-      const src = new FakePitchSource(demo.behavior);
-      void src.start();
-      activeSource = src;
-    }
-  }, [demo]);
+  const destinationScreen: Screen = demo.experience === "tuner" ? "tuner" : "playground";
+
+  function stopOwnedSource(): void {
+    sourceGeneration.current++;
+    sourceRef.current?.stop();
+    sourceRef.current = null;
+    stopPitchSource();
+  }
 
   // iOS: never leave the mic (and its orange in-use dot) held on page exit.
   useEffect(() => {
-    const onHide = () => activeSource?.stop();
+    const onHide = () => {
+      stopOwnedSource();
+    };
     window.addEventListener("pagehide", onHide);
     return () => window.removeEventListener("pagehide", onHide);
   }, []);
 
   async function startWithMic() {
+    const generation = ++sourceGeneration.current;
+    sourceRef.current?.stop();
+    stopPitchSource();
     const src = new MicPitchSource();
+    // Own the source before awaiting: pagehide and a second tap can now tear
+    // down this exact pending stream/context instead of leaving it orphaned.
+    sourceRef.current = src;
+    setPitchSource(src);
     try {
-      await src.start();
-      swapSource(src);
-      setScreen("tuner");
+      await startPitchSource();
+      if (generation !== sourceGeneration.current || sourceRef.current !== src) {
+        src.stop();
+        return;
+      }
+      setScreen(destinationScreen);
     } catch (err) {
       src.stop();
+      if (generation !== sourceGeneration.current || sourceRef.current !== src) return;
+      stopPitchSource();
+      sourceRef.current = null;
       setMicError(classifyMicError(err));
       setScreen("micgate");
     }
   }
 
-  function startWithoutMic() {
+  async function startWithoutMic() {
+    const generation = ++sourceGeneration.current;
+    sourceRef.current?.stop();
+    stopPitchSource();
     const src = new FakePitchSource("sweep");
-    void src.start();
-    swapSource(src);
-    setScreen("tuner");
+    sourceRef.current = src;
+    setPitchSource(src);
+    try {
+      await startPitchSource();
+      if (generation !== sourceGeneration.current || sourceRef.current !== src) {
+        src.stop();
+        return;
+      }
+      setScreen(destinationScreen);
+    } catch {
+      src.stop();
+      if (generation !== sourceGeneration.current || sourceRef.current !== src) return;
+      stopPitchSource();
+      sourceRef.current = null;
+      setMicError("other");
+      setScreen("micgate");
+    }
   }
 
   function goHome() {
-    swapSource(null);
+    stopOwnedSource();
     setScreen("home");
   }
 
   if (screen === "micgate") {
-    return <MicGate kind={micError} onRetry={startWithMic} onDemo={startWithoutMic} />;
+    return <MicGate kind={micError} onRetry={startWithMic} onDemo={() => void startWithoutMic()} />;
   }
   if (screen === "tuner") {
-    return <Tuner getSource={() => activeSource} debug={demo.debug} onExit={goHome} />;
+    return <Tuner getSource={() => sourceRef.current} debug={demo.debug} onExit={goHome} />;
+  }
+  if (screen === "playground") {
+    return <Playground getSource={() => sourceRef.current} onExit={goHome} autoBegin={demo.behavior != null} />;
   }
   return <Home onStart={startWithMic} />;
 }

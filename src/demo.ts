@@ -1,8 +1,15 @@
 import type { FakeBehavior } from "./pitch/FakePitchSource";
+import { FakePitchSource } from "./pitch/FakePitchSource";
+import type { PitchSource } from "./pitch/PitchSource";
+import { SynthPitchSource } from "./pitch/SynthPitchSource";
+
+export type DemoMode = FakeBehavior | "synth";
+export type DemoExperience = "playground" | "echo" | "tuner";
 
 export interface DemoConfig {
   /** null = normal app (real microphone flow). */
-  behavior: FakeBehavior | null;
+  experience: DemoExperience | null;
+  behavior: DemoMode | null;
   debug: boolean;
 }
 
@@ -17,20 +24,32 @@ const BEHAVIORS: readonly FakeBehavior[] = [
 ];
 
 /**
- * ?demo=sweep | scale | silent … selects a FakePitchSource behavior (no mic needed).
+ * ?demo=sweep | scale | silent … selects the playground with a FakePitchSource.
  * ?demo=echo-perfect | echo-flat80 … same behaviors, named from echo mode's view (M2).
  * ?demo=synth selects the SynthPitchSource DSP self-test (M1).
+ * ?tuner=1 selects the tuner regardless of the selected demo behavior.
  * ?debug=1 shows the fps/pitch HUD.
  */
 export function parseDemoParams(search: string = window.location.search): DemoConfig {
   const params = new URLSearchParams(search);
   const debug = params.get("debug") === "1";
   const raw = params.get("demo");
-  if (raw == null) return { behavior: null, debug };
-  const name = (raw.startsWith("echo-") ? raw.slice(5) : raw) as FakeBehavior;
+  const tuner = params.get("tuner") === "1";
+  if (raw == null) return { experience: tuner ? "tuner" : null, behavior: null, debug };
+  if (raw === "synth") return { experience: tuner ? "tuner" : "playground", behavior: "synth", debug };
+  const echo = raw.startsWith("echo-");
+  const name = (echo ? raw.slice(5) : raw) as FakeBehavior;
   if (!BEHAVIORS.includes(name)) {
     console.warn(`[demo] unknown demo "${raw}" — falling back to "sweep"`);
-    return { behavior: "sweep", debug };
+    return { experience: tuner ? "tuner" : echo ? "echo" : "playground", behavior: "sweep", debug };
   }
-  return { behavior: name, debug };
+  return { experience: tuner ? "tuner" : echo ? "echo" : "playground", behavior: name, debug };
+}
+
+/** Creates no browser resources until the caller explicitly starts the source. */
+export function createPitchSource(
+  behavior: DemoMode,
+  getTarget: () => number | null = () => null,
+): PitchSource {
+  return behavior === "synth" ? new SynthPitchSource() : new FakePitchSource(behavior, getTarget);
 }

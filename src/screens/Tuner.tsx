@@ -1,5 +1,6 @@
 import { useRef } from "react";
-import { runtime } from "../engine/runtime";
+import { advance } from "../engine/clock";
+import { snapshotPitchReading, runtime } from "../engine/runtime";
 import { midiToHz, noteLabel } from "../pitch/math";
 import type { PitchSource } from "../pitch/PitchSource";
 import { PitchSmoother } from "../pitch/smoothing";
@@ -35,11 +36,12 @@ export function Tuner({
   const smoother = useRef(new PitchSmoother());
   const fps = useRef({ count: 0, since: 0 });
 
-  useFrameLoop((nowMs) => {
+  useFrameLoop((rafNowMs) => {
+    const nowMs = advance(rafNowMs);
     const src = getSource();
     const raw = src ? src.read(nowMs) : null;
     const midi = smoother.current.push(raw?.midi ?? null, nowMs);
-    runtime.raw = raw;
+    runtime.raw = snapshotPitchReading(raw);
     runtime.midi = midi;
 
     const pc = pcRef.current;

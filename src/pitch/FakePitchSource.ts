@@ -32,6 +32,7 @@ export class FakePitchSource implements PitchSource {
   private startMs: number | null = null;
   private lastTarget: number | null = null;
   private targetChangedAt = 0;
+  private readonly reading: PitchReading = { midi: 0, clarity: 0.97, rmsDb: -20 };
 
   constructor(
     private behavior: FakeBehavior,
@@ -50,7 +51,8 @@ export class FakePitchSource implements PitchSource {
     const { jitterCents = 8, vibratoCents = 15, vibratoHz = 5 } = this.opts;
     const vibrato = vibratoCents * Math.sin((2 * Math.PI * vibratoHz * nowMs) / 1000);
     const jitter = jitterCents * (0.6 * Math.sin(nowMs * 1.31) + 0.4 * Math.sin(nowMs * 0.47));
-    return { midi: base + (vibrato + jitter) / 100, clarity: 0.97, rmsDb: -20 };
+    this.reading.midi = base + (vibrato + jitter) / 100;
+    return this.reading;
   }
 
   private baseMidi(t: number, nowMs: number): number | null {

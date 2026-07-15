@@ -37,4 +37,15 @@ describe("PitchSmoother", () => {
     const s = new PitchSmoother();
     expect(s.push(null, 0)).toBeNull();
   });
+
+  it("replaces the oldest sample when its fixed median ring rolls over", () => {
+    const s = new PitchSmoother();
+    let t = 0;
+    for (let i = 0; i < 5; i++) s.push(60, (t += 16));
+    expect(s.push(72, (t += 16))).toBeCloseTo(60, 9); // four 60s still dominate
+    s.push(72, (t += 16));
+    s.push(72, (t += 16));
+    s.push(72, (t += 16));
+    expect(s.push(72, (t += 16))).toBeGreaterThan(67); // the five 60s were replaced
+  });
 });

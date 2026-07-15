@@ -7,6 +7,9 @@ export const CLARITY_GATE = 0.9; // MPM confidence gate (kills breathy-onset oct
 export const HZ_MIN = 60;
 export const HZ_MAX = 1500;
 
+// Source startup
+export const AUTO_BEGIN_TIMEOUT_MS = 1_500;
+
 // Smoothing (always in MIDI/log domain, never Hz)
 export const MEDIAN_WINDOW = 5;
 export const EMA_ALPHA = 0.3;
@@ -36,6 +39,39 @@ export const PX_PER_SEC = 110;
 export const NOW_X_FRAC = 0.25;
 export const TRACE_SECONDS = 5;
 export const DT_CLAMP_MS = 50; // frame-time clamp: hiccups become slow-motion, never teleports
+export const HIGHWAY_MIN_MIDI = 56; // kid range C4–C5, padded four semitones
+export const HIGHWAY_MAX_MIDI = 76;
+export const HIGHWAY_VERTICAL_PADDING_PX = 32;
+export const HIGHWAY_TRACE_CAPACITY = 512;
+export const HIGHWAY_TRACE_SAMPLE_MS = 16;
+export const HIGHWAY_PEN_UP_GAP_MS = 120;
+export const HIGHWAY_TRACE_WIDTH_PX = 4;
+export const CANVAS_MAX_DPR = 2;
+
+export const COMET_RADIUS_PX = 10;
+export const COMET_GLOW_RADIUS_PX = 28;
+export const COMET_HOLD_MS = 1_000;
+export const COMET_HOLD_TOLERANCE_CENTS = 20;
+export const COMET_SPARKLE_COUNT = 16;
+export const COMET_SPARKLE_LIFETIME_MS = 650;
+export const COMET_SPARKLE_SPEED_MIN_PX_S = 24;
+export const COMET_SPARKLE_SPEED_MAX_PX_S = 72;
+export const COMET_GLOW_ALPHA = 0.8;
+export const COMET_HIGHLIGHT_OFFSET_RATIO = 0.35;
+export const COMET_HIGHLIGHT_RADIUS_RATIO = 0.35;
+export const COMET_SPARKLE_RADIUS_RATIO = 0.35;
+export const HIGHWAY_GRID_LINE_WIDTH_PX = 1;
+export const HIGHWAY_GRID_FONT = "700 13px ui-rounded, system-ui, sans-serif";
+export const HIGHWAY_DIRECTION_FONT = "700 20px ui-rounded, system-ui, sans-serif";
+
+export const SYNTH_MELODY_MIDI = [57, 60, 64, 69, 64, 60] as const;
+export const SYNTH_NOTE_MS = 1_400;
+export const SYNTH_GAP_MS = 200;
+export const SYNTH_SETTLE_MS = 350;
+export const SYNTH_GAIN = 0.2;
+export const SYNTH_ATTACK_MS = 8;
+export const SYNTH_RELEASE_MS = 12;
+export const SYNTH_SCHEDULE_AHEAD_MS = 12_000;
 
 // Vocal ranges (MIDI)
 export const KID_RANGE = { minMidi: 60, maxMidi: 72 }; // ~C4–C5
