@@ -14,6 +14,7 @@ import { Melody } from "./screens/Melody";
 import { Results } from "./screens/Results";
 import { Settings } from "./screens/Settings";
 import { BUILTIN_EXERCISES } from "./exercises/builtins";
+import { BUILTIN_SONGS } from "./exercises/songs";
 import type { Exercise } from "./exercises/types";
 import type { MelodyResult } from "./engine/melodyEngine";
 import { transposeToRange } from "./engine/transpose";
@@ -26,7 +27,7 @@ type Screen = "home" | "playground" | "echo" | "tuner" | "micgate" | "songs" | "
 
 export function initialExerciseForDemo(demo: Pick<DemoConfig, "experience">): Exercise {
   return demo.experience === "melody"
-    ? BUILTIN_EXERCISES.find((exercise) => exercise.id === "twinkle-a") ?? BUILTIN_EXERCISES[0]
+    ? BUILTIN_SONGS.find((exercise) => exercise.id === "twinkle-star") ?? BUILTIN_EXERCISES[0]
     : BUILTIN_EXERCISES[0];
 }
 

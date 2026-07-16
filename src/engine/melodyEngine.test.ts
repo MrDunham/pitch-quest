@@ -29,8 +29,10 @@ describe("Melody reducer", () => {
   });
 
   it("anchors count-ins and listen tones to scheduled time, including repeated notes", () => {
-    const twinkle = BUILTIN_EXERCISES.find((exercise) => exercise.id === "twinkle-a")!;
-    let state = stepMelody(createMelodyState(twinkle), { type: "BEGIN", gameTimeMs: 100, listenFirst: true });
+    const repeated: Exercise = { id: "repeated", title: "Repeated", emoji: "⭐", bpm: 100, leadInBeats: 4, transposable: true, notes: [
+      { midi: 60, startBeat: 0, durationBeats: 1 }, { midi: 60, startBeat: 1, durationBeats: 1 },
+    ] };
+    let state = stepMelody(createMelodyState(repeated), { type: "BEGIN", gameTimeMs: 100, listenFirst: true });
     expect(state).toMatchObject({ phase: "countIn", countTickCue: 1, countTickBeat: 1 });
     state = stepMelody(state, { type: "TICK", gameTimeMs: 100 + 2.5 * state.beatMs, sungMidi: null, octaveAgnostic: true });
     expect(state).toMatchObject({ phase: "countIn", countTickCue: 3, countTickBeat: 3 });
