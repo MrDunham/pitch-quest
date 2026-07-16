@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TonePlayer } from "../audio/tones";
-import { AUTO_BEGIN_TIMEOUT_MS } from "../config";
+import { AUTO_BEGIN_TIMEOUT_MS, type SongSpeed } from "../config";
 import { advance, getGameTimeMs } from "../engine/clock";
 import {
   loadMelodyRuntime,
@@ -40,8 +40,9 @@ function copyFor(view: MelodyView): string {
   return "Choose how to begin";
 }
 
-export function Melody({ exercise, getSource, player, onExit, onComplete, autoBegin = false }: {
+export function Melody({ exercise, speed, getSource, player, onExit, onComplete, autoBegin = false }: {
   exercise: Exercise;
+  speed: SongSpeed;
   getSource: () => PitchSource | null;
   player: TonePlayer;
   onExit: () => void;
@@ -52,7 +53,7 @@ export function Melody({ exercise, getSource, player, onExit, onComplete, autoBe
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const sourceRef = useRef<PitchSource | null>(getSource());
-  const stateRef = useRef<MelodyState>(createMelodyState(exercise));
+  const stateRef = useRef<MelodyState>(createMelodyState(exercise, speed));
   const statusRef = useRef<Status>(sourceRef.current && !autoBegin ? "running" : "idle");
   const [view, setView] = useState<MelodyView>(() => viewOf(stateRef.current, statusRef.current));
   const [soundReady, setSoundReady] = useState<boolean | null>(null);
@@ -114,11 +115,11 @@ export function Melody({ exercise, getSource, player, onExit, onComplete, autoBe
   }, [beginPass, clearAuto, publish]);
 
   useEffect(() => {
-    loadMelodyRuntime(exercise, settingsRef.current.noteStyle);
+    loadMelodyRuntime(exercise, settingsRef.current.noteStyle, stateRef.current.beatMs);
     projectMelodyRuntime(stateRef.current, getGameTimeMs(), settingsRef.current.octaveAgnostic, settingsRef.current.noteStyle);
     if (autoBegin) { void beginSource(true); void player.prepare(); }
     return () => { generation.current++; clearAuto(); player.stopReference(); resetMelodyRuntime(); };
-  }, [autoBegin, beginSource, clearAuto, exercise, player, settings.noteStyle]);
+  }, [autoBegin, beginSource, clearAuto, exercise, player, settings.noteStyle, speed]);
 
   useFrameLoop((rafNowMs) => {
     if (runtime.status !== "running") return;

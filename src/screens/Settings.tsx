@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useStore } from "../store";
 import { noteName } from "../pitch/math";
 import {
@@ -5,10 +6,17 @@ import {
   RANGE_MIN_SPAN_SEMITONES, RANGE_STEP_SEMITONES, TONE_VOLUME_MAX,
   TONE_VOLUME_MIN, TONE_VOLUME_STEP,
 } from "../config";
+import { BUILTIN_EXERCISES } from "../exercises/builtins";
+import { BUILTIN_SONGS } from "../exercises/songs";
+import { loadCustomSongs, parseCustomSongJson, removeCustomSong, saveCustomSongs, type CustomSongIssue } from "../exercises/customSongs";
+import type { Exercise } from "../exercises/types";
 
 export function Settings({ onExit }: { onExit: () => void }) {
   const settings = useStore((state) => state.settings);
   const setSettings = useStore((state) => state.setSettings);
+  const [customJson, setCustomJson] = useState("");
+  const [customSongs, setCustomSongs] = useState<Exercise[]>(() => loadCustomSongs());
+  const [feedback, setFeedback] = useState<CustomSongIssue | "saved" | "removed" | null>(null);
   const setPreset = (preset: "kid" | "grownup") => {
     const range = preset === "kid" ? KID_RANGE : GROWNUP_RANGE;
     setSettings({ rangePreset: preset, ...range });
@@ -30,6 +38,33 @@ export function Settings({ onExit }: { onExit: () => void }) {
     "data-setting-octave-agnostic": String(settings.octaveAgnostic),
     "data-setting-note-style": settings.noteStyle,
     "data-setting-sound-on": String(settings.soundOn),
+    "data-setting-song-speed": settings.songSpeed,
+  };
+  const feedbackCopy: Record<CustomSongIssue | "saved" | "removed", string> = {
+    json: "Almost! Paste one song as JSON.",
+    shape: "Almost! Add a tempo, lead-in, and notes.",
+    title: "Almost! Add a title up to 40 characters.",
+    emoji: "Almost! Choose one short emoji.",
+    notes: "Almost! Keep this song to 200 notes or fewer.",
+    timing: "Almost! Put notes in order without overlaps.",
+    lyric: "Almost! Keep each lyric syllable to 24 characters.",
+    duplicate: "Almost! A family song with this title is already here.",
+    saved: "Saved! Your family song is ready 🎵",
+    removed: "Songbook updated ✨",
+  };
+  const addCustomSong = () => {
+    const ids = new Set([...customSongs, ...BUILTIN_EXERCISES, ...BUILTIN_SONGS].map((song) => song.id));
+    const parsed = parseCustomSongJson(customJson, ids);
+    if (!parsed.ok) { setFeedback(parsed.issue); return; }
+    const next = [...customSongs, parsed.song];
+    setCustomSongs(next);
+    saveCustomSongs(next);
+    setCustomJson("");
+    setFeedback("saved");
+  };
+  const remove = (id: string) => {
+    setCustomSongs((songs) => removeCustomSong(songs, id));
+    setFeedback("removed");
   };
   return <main className="settings-screen" {...rangeAttrs}>
     <button className="ghost-btn settings-home" onClick={onExit}>‹ Home</button>
@@ -53,6 +88,18 @@ export function Settings({ onExit }: { onExit: () => void }) {
     <section className="settings-section"><h3>How notes work</h3>
       <button data-setting-control="octave-agnostic" className="setting-switch" aria-pressed={settings.octaveAgnostic} onClick={() => setSettings({ octaveAgnostic: !settings.octaveAgnostic })}>Match any octave {settings.octaveAgnostic ? "on" : "off"}</button>
       <button data-setting-control="note-style" className="setting-switch" aria-pressed={settings.noteStyle === "solfege"} onClick={() => setSettings({ noteStyle: settings.noteStyle === "letters" ? "solfege" : "letters" })}>{settings.noteStyle === "letters" ? "Letters" : "Solfège"}</button>
+    </section>
+    <section className="settings-section" data-family-songbook="true" data-family-song-count={customSongs.length}>
+      <h3>Family Songbook</h3>
+      <p className="hint">Paste a song your family can sing together. It stays on this device.</p>
+      <label className="custom-song-label">Song JSON
+        <textarea className="custom-song-textarea" data-custom-song-json="true" value={customJson} onChange={(event) => setCustomJson(event.target.value)} />
+      </label>
+      <button className="setting-choice" data-custom-song-add="true" onClick={addCustomSong}>Add to Songbook 🎵</button>
+      {feedback != null ? <p className="custom-song-feedback" role="status" data-custom-song-feedback={feedback}>{feedbackCopy[feedback]}</p> : customSongs.length === 0 ? <p className="custom-song-feedback" role="status">Your family songs will appear here.</p> : null}
+      <div className="family-song-list">
+        {customSongs.map((song) => <div className="custom-song-row" data-custom-song-id={song.id} key={song.id}><span>{song.emoji} {song.title}</span><button className="ghost-btn" data-custom-song-remove={song.id} onClick={() => remove(song.id)}>Remove</button></div>)}
+      </div>
     </section>
   </main>;
 }

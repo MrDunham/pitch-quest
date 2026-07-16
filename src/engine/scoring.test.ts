@@ -8,6 +8,8 @@ import {
   medalForCoverage,
   meanCoverage,
   noteWindowMs,
+  onsetGraceForDurationMs,
+  eligibleDurationForDurationMs,
   starsForCoverage,
 } from "./scoring";
 
@@ -44,5 +46,29 @@ describe("Melody scoring", () => {
     expect(starsForCoverage(0.75, false)).toBe(3);
     expect(starsForCoverage(0, true)).toBe(1);
     expect(meanCoverage([2, -1])).toBe(0.5);
+  });
+
+  it("caps onset grace fractionally for short notes and keeps all coverage finite", () => {
+    expect(onsetGraceForDurationMs(500)).toBe(200);
+    expect(eligibleDurationForDurationMs(500)).toBe(300);
+    expect(onsetGraceForDurationMs(1000)).toBe(200);
+    expect(eligibleDurationForDurationMs(1000)).toBe(800);
+    expect(onsetGraceForDurationMs(180)).toBe(72);
+    expect(eligibleDurationForDurationMs(180)).toBe(108);
+    for (const duration of [0, -1, Number.NaN, Infinity]) {
+      expect(onsetGraceForDurationMs(duration)).toBe(0);
+      expect(eligibleDurationForDurationMs(duration)).toBe(0);
+    }
+    expect(coverageForNote(1, { eligibleStartMs: 2, eligibleEndMs: 2 })).toBe(0);
+    expect(coverageForNote(1, { eligibleStartMs: 3, eligibleEndMs: 2 })).toBe(0);
+    expect(coverageForNote(-4, { eligibleStartMs: 0, eligibleEndMs: 10 })).toBe(0);
+    expect(coverageForNote(20, { eligibleStartMs: 0, eligibleEndMs: 10 })).toBe(1);
+  });
+
+  it("banks exactly the positive eligible time of a short note", () => {
+    const window = noteWindowMs({ midi: 60, startBeat: 0, durationBeats: 0.18 }, 0, 1000, 0);
+    const banked = bankHitRun([0], 0, window.startMs, window.endMs, window);
+    expect(banked[0]).toBe(108);
+    expect(coverageForNote(banked[0], window)).toBe(1);
   });
 });

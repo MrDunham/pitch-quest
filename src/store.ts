@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { NoteStyle } from "./pitch/math";
+import { DEFAULT_SONG_SPEED, type SongSpeed } from "./config";
 import { loadSettings, saveSettings } from "./settingsStorage";
 
 export interface Settings {
@@ -10,6 +11,7 @@ export interface Settings {
   octaveAgnostic: boolean;
   toneVolume: number;
   soundOn: boolean;
+  songSpeed: SongSpeed;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -20,6 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
   octaveAgnostic: true,
   toneVolume: 0.5,
   soundOn: true,
+  songSpeed: DEFAULT_SONG_SPEED,
 };
 
 interface AppState {

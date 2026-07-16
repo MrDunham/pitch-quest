@@ -131,3 +131,17 @@ overlay (SPEC iOS rule 4), Dad's iPad test script in README.
       false interruption overlay in a visibility-lying embedded pane)*
 - [ ] **[human]** On a real iPad over HTTPS: tap Start → mic prompt appears →
       allow → Playground responds to voice → one Copy Cat round on speakers
+
+## M6 — Songbook
+
+- [x] Song speed is validated/persisted; every allowed value has reducer timing coverage, including 0.75× and 1.25× deadlines/cues
+- [x] Short-note onset grace stays positive and finite; long-note behavior and star floor remain unchanged
+- [x] Melody runtime caches lyric strings, measurements, and speed-scaled bar geometry outside ordinary frames
+- [x] Family Songbook parse/storage/remove tests cover corruption, limits, duplicate IDs, and thrown localStorage
+- [x] Demo parsing/resolution supports song and speed while legacy demo objects/behavior remain unchanged
+- [x] `npm test` and `npm run build` pass with zero errors
+- [x] **[orchestrator]** At 1024×768, Songs is scrollable with all sections and every target is at least 44×44
+- [x] **[orchestrator]** Lyrics are legible and correctly highlighted in listen/sing at 0.5×, 1×, and 1.5×
+- [x] **[orchestrator]** Warm-ups remain visually lyric-free and pixel-equivalent to M5
+- [x] **[orchestrator]** Family songs add, persist, appear with the 🏠 badge, run via local demo, remove, and survive reload
+- [x] **[orchestrator]** No red-family colors, banned visible words, frame-rate state writes, repeated text measurement, or console exceptions

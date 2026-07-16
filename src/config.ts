@@ -22,8 +22,12 @@ export const HINT_MAX_CENTS = 300; // …min < |err| ≤ max…
 export const HINT_DIRECTION_MAX_RAW_CENTS = 600; // raw pitch must be this close before an up/down hint is safe
 export const HINT_PERSIST_MS = 400; // …and it has persisted this long
 export const ONSET_GRACE_MS = 200; // first ms of every note is never scored
+export const ONSET_GRACE_MAX_FRACTION = 0.4;
 // Melody sing-pass scoring alignment only; never moves bars, tones, count-ins, or highway timing.
 export const SCORING_LATENCY_MS = 140;
+// Keep Echo and Playground demos feeling like a person finding the note.
+// Melody demos override this with zero so dense notes remain scoreable.
+export const FAKE_ONSET_DELAY_MS = 250;
 
 // Copy Cat (echo mode)
 export const TONE_MS = 900;
@@ -52,6 +56,31 @@ export const COUNT_IN_TICK_MIDI = 84;
 export const COUNT_IN_TICK_MS = 70;
 export const COUNT_IN_TICK_GAIN_RATIO = 0.18;
 export const MELODY_LISTEN_GAP_MS = 40;
+// Song speed
+export const SONG_SPEED_VALUES = [0.5, 0.75, 1, 1.25, 1.5] as const;
+export type SongSpeed = (typeof SONG_SPEED_VALUES)[number];
+export const DEFAULT_SONG_SPEED: SongSpeed = 1;
+export const SONG_SPEED_EMOJIS = ["🐢", "🐢", "🚶", "🐇", "🐇"] as const;
+
+// Karaoke lyrics
+export const MELODY_LYRIC_FONT =
+  "700 16px ui-rounded, system-ui, sans-serif";
+export const MELODY_LYRIC_ACTIVE_FONT =
+  "800 19px ui-rounded, system-ui, sans-serif";
+export const MELODY_LYRIC_OFFSET_PX = 8;
+export const MELODY_LYRIC_UPCOMING_ALPHA = 0.64;
+export const MELODY_LYRIC_PASSED_ALPHA = 0.46;
+export const MELODY_LYRIC_ACTIVE_ALPHA = 1;
+
+// Family Songbook
+export const CUSTOM_SONGS_STORAGE_KEY = "voicetrainer:songs:v1";
+export const CUSTOM_SONG_DEFAULT_EMOJI = "🏠";
+export const CUSTOM_SONG_ID_PREFIX = "custom-";
+export const CUSTOM_SONG_ID_SLUG_MAX_CHARS = 32;
+export const CUSTOM_SONG_TITLE_MAX_CHARS = 40;
+export const CUSTOM_SONG_EMOJI_MAX_CHARS = 16;
+export const CUSTOM_SONG_LYRIC_MAX_CHARS = 24;
+export const CUSTOM_SONG_MAX_NOTES = 200;
 export const MELODY_SILVER_COVERAGE = 0.4;
 export const MELODY_GOLD_COVERAGE = 0.7;
 export const MELODY_STAR_1_COVERAGE = 0.25;

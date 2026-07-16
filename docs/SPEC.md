@@ -3,9 +3,10 @@
 A "Rock Band"-style voice trainer for a **5–7 year old** starting voice lessons.
 Mic input → real-time pitch detection → a horizontal note highway where target
 notes scroll right-to-left toward a fixed "now" marker and the singer's live
-pitch is drawn as a glowing comet. Not karaoke: notes only, no lyrics, no song
-imports. Primary device: **iPad/iPhone Safari** (landscape); development on
-desktop Chrome. 100% client-side; nothing persists except settings.
+pitch is drawn as a glowing comet. Melody songs can show karaoke syllables on
+their highway bars. The app never records voice or fetches/imports songs from a
+service. Primary device: **iPad/iPhone Safari** (landscape); development on
+desktop Chrome. 100% client-side; settings and private Family Songbook JSON persist.
 
 The singer must feel **encouraged**: no fail states, no red, no negative words —
 these are acceptance-tested product requirements, not styling suggestions.
@@ -37,17 +38,21 @@ speakers work without headphones).
 
 ### Melody
 Short exercises with a 4-beat count-in; optional "Listen first" pass (bars
-highlight as tones play), then "Your turn" pass scores. See Scoring.
+highlight as tones play), then "Your turn" pass scores. Every warm-up,
+built-in song, and Family Songbook song has speed stops at 0.5×, 0.75×, 1×,
+1.25×, and 1.5×, with `beatMs = 60000 / (bpm * speed)`. See Scoring.
 
 ## Scoring (unambiguous)
 
 - A frame **hits** iff voiced (RMS > RMS_GATE, clarity ≥ CLARITY_GATE) and
   `|centsOffFolded(sung, target)| ≤ HIT_TOLERANCE_CENTS` (60 = generous).
-- Per-note **coverage** = hitFrames / eligibleFrames, excluding the first
-  ONSET_GRACE_MS of each note (breathy onsets read subharmonics; doubles as
-  timing forgiveness). Melody sing-pass scoring windows shift by
-  SCORING_LATENCY_MS (140 ms) for pitch-detection alignment only; bars, tones,
-  count-ins, highway timing, and the listen pass remain authored-time.
+- Per-note **coverage** = hitTimeMs / eligibleTimeMs, excluding onset grace
+  (breathy onsets read subharmonics; doubles as timing forgiveness):
+  `graceMs = Math.min(ONSET_GRACE_MS, ONSET_GRACE_MAX_FRACTION * noteDurationMs)`.
+  Notes of at least 500 ms retain the old 200 ms grace. Melody sing-pass
+  scoring windows shift by SCORING_LATENCY_MS (140 ms) for pitch-detection
+  alignment only; bars, tones, count-ins, highway timing, and the listen pass
+  remain authored-time. Latency remains absolute at every speed.
 - Bar turns **gold ≥ 0.7**, **silver ≥ 0.4**, else stays neutral (never "failed").
 - Stars from mean coverage ≥ **0.25 / 0.5 / 0.75**; **floor of 1 star whenever
   any voiced frames occurred** — 0 stars is unreachable in practice.
@@ -120,7 +125,9 @@ fake sources deterministic against the game clock (see `pitch/PitchSource.ts`).
    the actual DSP path headlessly.
 
 `src/demo.ts` routes `?demo=…` → source selection; `?debug=1` shows the
-fps/pitch HUD. **Every feature must be exercisable through a demo URL.**
+fps/pitch HUD. Melody demos accept `song=<id>` and allowed
+`speed=0.5|0.75|1|1.25|1.5`. **Every feature must be exercisable through a
+demo URL.**
 
 ## Highway geometry (M1+)
 
@@ -130,7 +137,9 @@ MIDI over `[exerciseMin − 4, exerciseMax + 4]` semitones (free-sing: the range
 preset window); the trace clamps at edges with a soft ⌃/⌄ arrow. Faint line per
 semitone, labels at each C and on target notes. Target notes are rounded bars
 one semitone tall × 0.8, neutral → filling left-to-right with gold as
-in-tolerance time accrues. Sung trace = last TRACE_SECONDS from a
+in-tolerance time accrues. Non-empty lyric syllables draw beneath Melody bars,
+using cached text measurements refreshed only when the exercise/style/speed
+token changes; warm-ups without lyrics render unchanged. Sung trace = last TRACE_SECONDS from a
 **preallocated ring buffer**, drawn left of nowX; comet head sits at nowX.
 
 Rendering discipline:
@@ -162,7 +171,7 @@ tone-vs-scoring overlap; the volume slider covers the rest.
 ## Exercises
 
 ```ts
-interface ExerciseNote { midi: number; startBeat: number; durationBeats: number }
+interface ExerciseNote { midi: number; startBeat: number; durationBeats: number; lyric?: string }
 interface Exercise {
   id: string; title: string; emoji: string; bpm: number;
   leadInBeats: number; transposable: boolean;
@@ -180,6 +189,10 @@ Built-ins (`exercises/builtins.ts`; all transposable, leadInBeats 4):
 `engine/transpose.ts`: shift by whole semitones so the exercise centers in the
 singer's preset range (KID_RANGE default, GROWNUP_RANGE for Dad); 0-shift when
 already fitting. Pure, tested.
+
+Built-in songs are a public-domain collection with optional lyric syllables.
+Family Songbook songs are separately pasted as validated JSON and remain only
+on the device.
 
 ## iOS Safari rules (non-negotiable)
 
@@ -208,8 +221,9 @@ already fitting. Pure, tested.
 - **React 18 StrictMode double-mounts** effects in dev: audio/source lifecycle
   lives in module singletons with guarded `init()` and idempotent `stop()`
   (see `App.tsx`); never create AudioContexts inside `useEffect` bodies.
-- **localStorage** (M4): single versioned key STORAGE_KEY, one load/save module
-  wrapping try/catch with typed defaults (private browsing throws).
+- **localStorage**: settings use `voicetrainer:v1` only through
+  `settingsStorage.ts`; Family Songbook uses `voicetrainer:songs:v1` only
+  through `customSongs.ts`. Both wrap access in try/catch.
 - **Words audit**: user-facing strings live in one place per screen; no
   wrong/miss/fail/bad. **Color audit**: no red-family hues anywhere (COLORS).
 - Note names: letters default (C, D, E), solfège toggle in settings —
@@ -218,7 +232,8 @@ already fitting. Pure, tested.
 ## Cut / deferred (do NOT scaffold for these)
 
 Cut: AudioWorklet, latency calibration, ML pitch detection, voice
-recording/playback, spectrograms, vibrato display, MIDI/song import,
-difficulty/tolerance menus, auto-range wizard.
+recording/playback, spectrograms, vibrato display, file upload, remote catalog
+import, MIDI import, network sync, difficulty/tolerance menus, auto-range
+wizard. The paste-JSON Family Songbook is the only custom-song path.
 Deferred past M5: progress history/profiles, PWA offline install, more
 exercise packs.

@@ -4,13 +4,13 @@ import {
   HOLD_REQUIRED_MS,
   OCTAVE_INDICATOR_HIDE_DELAY_MS,
   OCTAVE_INDICATOR_SHIFT_SEMITONES,
-  ONSET_GRACE_MS,
   PX_PER_SEC,
+  SCORING_LATENCY_MS,
 } from "../config";
 import { centsOffFolded, noteLabel, noteName, type NoteStyle } from "../pitch/math";
 import { currentEchoTarget, effectiveHeldMs, type EchoState } from "./echoEngine";
-import { currentMelodyNoteIndex, effectiveNoteHitMs, type MelodyState } from "./melodyEngine";
-import { medalForCoverage, type MelodyMedal } from "./scoring";
+import { currentMelodyNoteIndex, currentMelodyScoringNoteIndex, type MelodyState } from "./melodyEngine";
+import { eligibleDurationForDurationMs, medalForCoverage, onsetGraceForDurationMs, type MelodyMedal } from "./scoring";
 import type { Exercise } from "../exercises/types";
 import { deviceSession } from "../platform/deviceSession";
 import { resetFrameBookkeeping } from "./clock";
@@ -38,6 +38,12 @@ export interface MelodyRuntimeBar {
   active: boolean;
   passed: boolean;
   listenLit: boolean;
+  lyric: string;
+  lyricPassed: boolean;
+  eligibleDurationMs: number;
+  /** Cached scoring bounds relative to a sing-pass origin; frame projection reads scalars only. */
+  eligibleStartOffsetMs: number;
+  eligibleEndOffsetMs: number;
 }
 
 export interface MelodyRuntimeSnapshot {
@@ -115,6 +121,7 @@ let smoother = new PitchSmoother();
 let sourceGeneration = 0;
 let loadedMelodyExercise: Exercise | null = null;
 let loadedMelodyStyle: NoteStyle | null = null;
+let loadedMelodyBeatMs = Number.NaN;
 let echoLabelStyle: NoteStyle | null = null;
 const rawSnapshot: PitchReading = { midi: 0, clarity: 0, rmsDb: 0 };
 
@@ -171,15 +178,15 @@ export function getMelodyTargetMidi(): number | null {
 }
 
 /** Allocate bars only while selecting an exercise, never during playback. */
-export function loadMelodyRuntime(exercise: Exercise, noteStyle: NoteStyle): void {
+export function loadMelodyRuntime(exercise: Exercise, noteStyle: NoteStyle, beatMs: number): void {
   const melody = runtime.melody;
-  if (loadedMelodyExercise === exercise && loadedMelodyStyle === noteStyle) return;
+  if (loadedMelodyExercise === exercise && loadedMelodyStyle === noteStyle && loadedMelodyBeatMs === beatMs) return;
   loadedMelodyExercise = exercise;
   loadedMelodyStyle = noteStyle;
-  const beatMs = 60000 / exercise.bpm;
+  loadedMelodyBeatMs = beatMs;
   const beatPx = PX_PER_SEC * beatMs / 1000;
   while (melody.bars.length < exercise.notes.length) {
-    melody.bars.push({ midi: 0, label: "", startOffsetPx: 0, widthPx: 0, fill01: 0, medal: "neutral", active: false, passed: false, listenLit: false });
+    melody.bars.push({ midi: 0, label: "", startOffsetPx: 0, widthPx: 0, fill01: 0, medal: "neutral", active: false, passed: false, listenLit: false, lyric: "", lyricPassed: false, eligibleDurationMs: 0, eligibleStartOffsetMs: 0, eligibleEndOffsetMs: 0 });
   }
   melody.barCount = exercise.notes.length;
   melody.beatPx = beatPx;
@@ -197,6 +204,13 @@ export function loadMelodyRuntime(exercise: Exercise, noteStyle: NoteStyle): voi
     bar.active = false;
     bar.passed = false;
     bar.listenLit = false;
+    bar.lyric = note.lyric ?? "";
+    bar.lyricPassed = false;
+    const authoredStartOffsetMs = (exercise.leadInBeats + note.startBeat) * beatMs;
+    const durationMs = note.durationBeats * beatMs;
+    bar.eligibleStartOffsetMs = authoredStartOffsetMs + SCORING_LATENCY_MS + onsetGraceForDurationMs(durationMs);
+    bar.eligibleEndOffsetMs = authoredStartOffsetMs + durationMs + SCORING_LATENCY_MS;
+    bar.eligibleDurationMs = eligibleDurationForDurationMs(durationMs);
     if (note.midi < minMidi) minMidi = note.midi;
     if (note.midi > maxMidi) maxMidi = note.midi;
   }
@@ -219,6 +233,7 @@ export function resetMelodyRuntime(): void {
   melody.scrollOffsetPx = 0;
   loadedMelodyExercise = null;
   loadedMelodyStyle = null;
+  loadedMelodyBeatMs = Number.NaN;
   melodyRawNoteIndicatorTiming.hideStartedAtMs = -1;
   melodyRawNoteIndicatorTiming.labelStyle = null;
   for (let i = 0; i < melody.barCount; i++) {
@@ -228,6 +243,7 @@ export function resetMelodyRuntime(): void {
     bar.active = false;
     bar.passed = false;
     bar.listenLit = false;
+    bar.lyricPassed = false;
   }
 }
 
@@ -261,9 +277,12 @@ export function projectMelodyRuntime(state: MelodyState, gameTimeMs: number, oct
   const origin = hasPass ? state.passOriginMs : 0;
   melody.scrollOffsetPx = hasPass ? -(gameTimeMs - origin) * PX_PER_SEC / 1000 : 0;
   const activeIndex = state.phase === "listenPass" || state.phase === "singPass" ? currentMelodyNoteIndex(state, gameTimeMs) : -1;
+  const scoringIndex = state.phase === "singPass" ? currentMelodyScoringNoteIndex(state, gameTimeMs) : -1;
   melody.activeNoteIndex = activeIndex;
-  melody.reactiveTargetMidi = state.phase === "singPass" && activeIndex >= 0 ? state.exercise.notes[activeIndex].midi : null;
-  melody.scoringOpen = state.phase === "singPass" && activeIndex >= 0;
+  // Keep highway bars and lyrics on authored time, but let the reactive demo,
+  // folded trace, and raw indicator follow the latency-compensated scorer.
+  melody.reactiveTargetMidi = scoringIndex >= 0 ? state.exercise.notes[scoringIndex].midi : null;
+  melody.scoringOpen = scoringIndex >= 0;
   const sung = runtime.raw != null && runtime.midi != null && melody.scoringOpen ? runtime.midi : null;
   melody.sungDisplayMidi = sung == null || melody.reactiveTargetMidi == null ? null : octaveAgnostic ? melody.reactiveTargetMidi + centsOffFolded(sung, melody.reactiveTargetMidi) / 100 : sung;
   updateRawNoteIndicator(melody, melodyRawNoteIndicatorTiming, gameTimeMs, melody.scoringOpen, octaveAgnostic, noteStyle);
@@ -272,21 +291,29 @@ export function projectMelodyRuntime(state: MelodyState, gameTimeMs: number, oct
     const note = state.exercise.notes[i];
     const startMs = origin + (state.exercise.leadInBeats + note.startBeat) * state.beatMs;
     const endMs = startMs + note.durationBeats * state.beatMs;
-    const eligibleMs = Math.max(0, endMs - Math.min(endMs, startMs + ONSET_GRACE_MS));
     bar.active = state.phase === "singPass" && activeIndex === i;
     bar.listenLit = state.phase === "listenPass" && activeIndex === i;
     if (state.phase === "singPass") {
-      bar.fill01 = eligibleMs === 0 ? 0 : Math.min(1, Math.max(0, effectiveNoteHitMs(state, i, gameTimeMs) / eligibleMs));
+      let hitMs = state.hitMsByNote[i];
+      if (state.hitRunNoteIndex === i && state.hitRunStartedAtMs != null) {
+        const eligibleStartMs = origin + bar.eligibleStartOffsetMs;
+        const eligibleEndMs = origin + bar.eligibleEndOffsetMs;
+        hitMs += Math.max(0, Math.min(gameTimeMs, state.endsAtMs, eligibleEndMs) - Math.max(state.hitRunStartedAtMs, eligibleStartMs));
+      }
+      bar.fill01 = bar.eligibleDurationMs === 0 ? 0 : Math.min(1, Math.max(0, hitMs / bar.eligibleDurationMs));
       bar.medal = medalForCoverage(bar.fill01);
       bar.passed = gameTimeMs >= endMs;
+      bar.lyricPassed = gameTimeMs >= endMs;
     } else if (state.phase === "results") {
       bar.fill01 = state.result.coverages[i] ?? 0;
       bar.medal = state.result.medals[i] ?? "neutral";
       bar.passed = true;
+      bar.lyricPassed = true;
     } else {
       bar.fill01 = 0;
       bar.medal = "neutral";
       bar.passed = false;
+      bar.lyricPassed = (state.phase === "listenPass") && gameTimeMs >= endMs;
     }
   }
 }

@@ -1,5 +1,5 @@
 import type { Exercise } from "../exercises/types";
-import { SCORING_LATENCY_MS } from "../config";
+import { SCORING_LATENCY_MS, SONG_SPEED_VALUES, type SongSpeed } from "../config";
 import {
   bankHitRun,
   coverageForNote,
@@ -14,6 +14,7 @@ import {
 
 interface MelodyBase {
   exercise: Exercise;
+  speed: SongSpeed;
   beatMs: number;
   phaseEnteredAtMs: number;
   countTickCue: number;
@@ -57,10 +58,11 @@ export function validateExercise(exercise: Exercise): void {
   }
 }
 
-function idleState(exercise: Exercise, gameTimeMs: number, cues?: MelodyBase): MelodyState {
+function idleState(exercise: Exercise, speed: SongSpeed, gameTimeMs: number, cues?: MelodyBase): MelodyState {
   return {
     exercise,
-    beatMs: 60000 / exercise.bpm,
+    speed,
+    beatMs: 60000 / (exercise.bpm * speed),
     phaseEnteredAtMs: gameTimeMs,
     countTickCue: cues?.countTickCue ?? 0,
     countTickBeat: 0,
@@ -70,9 +72,10 @@ function idleState(exercise: Exercise, gameTimeMs: number, cues?: MelodyBase): M
   };
 }
 
-export function createMelodyState(exercise: Exercise): MelodyState {
+export function createMelodyState(exercise: Exercise, speed: SongSpeed): MelodyState {
   validateExercise(exercise);
-  return idleState(exercise, 0);
+  if (!SONG_SPEED_VALUES.some((value) => value === speed)) throw new Error("Unsupported song speed");
+  return idleState(exercise, speed, 0);
 }
 
 function exerciseEndMs(state: Pick<MelodyBase, "exercise" | "beatMs">, passOriginMs: number): number {
@@ -94,8 +97,9 @@ export function currentMelodyNoteIndex(state: MelodyState, gameTimeMs: number): 
 export function currentMelodyScoringNoteIndex(state: MelodyState, gameTimeMs: number): number {
   if (state.phase !== "singPass") return -1;
   for (let i = 0; i < state.exercise.notes.length; i++) {
-    const window = noteWindowMs(state.exercise.notes[i], state.exercise.leadInBeats, state.beatMs, state.passOriginMs);
-    if (gameTimeMs >= window.startMs && gameTimeMs < window.endMs) return i;
+    const note = state.exercise.notes[i];
+    const startMs = state.passOriginMs + (state.exercise.leadInBeats + note.startBeat) * state.beatMs + SCORING_LATENCY_MS;
+    if (gameTimeMs >= startMs && gameTimeMs < startMs + note.durationBeats * state.beatMs) return i;
   }
   return -1;
 }
@@ -220,7 +224,7 @@ function updateSing(state: Extract<MelodyState, { phase: "singPass" }>, event: E
 export function stepMelody(state: MelodyState, event: MelodyEvent): MelodyState {
   if (!Number.isFinite(event.gameTimeMs)) return state;
   if (event.type === "BEGIN") return state.phase === "idle" ? beginCountIn(state, event.gameTimeMs, event.listenFirst ? "listenPass" : "singPass") : state;
-  if (event.type === "RESET") return state.phase === "idle" || state.phase === "results" ? idleState(state.exercise, event.gameTimeMs, state) : state;
+  if (event.type === "RESET") return state.phase === "idle" || state.phase === "results" ? idleState(state.exercise, state.speed, event.gameTimeMs, state) : state;
   let next = state;
   // A tick can cross several scheduled pass deadlines. Each transition is
   // anchored to its own deadline; the loop is bounded by the fixed phase path.
