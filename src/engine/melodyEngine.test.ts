@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BUILTIN_EXERCISES } from "../exercises/builtins";
 import type { Exercise } from "../exercises/types";
-import { ONSET_GRACE_MS, SCORING_LATENCY_MS } from "../config";
+import { ONSET_GRACE_MS, RELEASE_GRACE_MS, SCORING_LATENCY_MS } from "../config";
 import { createMelodyState, currentMelodyNoteIndex, currentMelodyScoringNoteIndex, stepMelody, type MelodyState } from "./melodyEngine";
 
 const SHORT: Exercise = { id: "short", title: "Short", emoji: "⭐", bpm: 60, leadInBeats: 4, transposable: true, notes: [
@@ -61,7 +61,7 @@ describe("Melody reducer", () => {
     state = stepMelody(state, { type: "TICK", gameTimeMs: origin + 5140, sungMidi: null, octaveAgnostic: true });
     expect(state.phase).toBe("singPass");
     if (state.phase !== "singPass") return;
-    expect(state.hitMsByNote[0]).toBe(1000 - ONSET_GRACE_MS);
+    expect(state.hitMsByNote[0]).toBe(1000 - ONSET_GRACE_MS - RELEASE_GRACE_MS);
     state = stepMelody(state, { type: "TICK", gameTimeMs: origin + 6000 + SCORING_LATENCY_MS, sungMidi: null, octaveAgnostic: true });
     expect(state).toMatchObject({ phase: "results" });
     if (state.phase === "results") {

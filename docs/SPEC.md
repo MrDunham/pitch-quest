@@ -46,10 +46,17 @@ built-in song, and Family Songbook song has speed stops at 0.5×, 0.75×, 1×,
 
 - A frame **hits** iff voiced (RMS > RMS_GATE, clarity ≥ CLARITY_GATE) and
   `|centsOffFolded(sung, target)| ≤ HIT_TOLERANCE_CENTS` (60 = generous).
-- Per-note **coverage** = hitTimeMs / eligibleTimeMs, excluding onset grace
-  (breathy onsets read subharmonics; doubles as timing forgiveness):
-  `graceMs = Math.min(ONSET_GRACE_MS, ONSET_GRACE_MAX_FRACTION * noteDurationMs)`.
-  Notes of at least 500 ms retain the old 200 ms grace. Melody sing-pass
+- Per-note **coverage** = hitTimeMs / eligibleTimeMs. Only the **middle** of each
+  note is scored — a symmetric grace is trimmed from both ends so a child can
+  arrive a little late and taper off early to breathe without losing coverage:
+  - onset (breathy onsets read subharmonics; doubles as timing forgiveness):
+    `Math.min(ONSET_GRACE_MS, ONSET_GRACE_MAX_FRACTION * noteDurationMs)`
+  - release / breath zone:
+    `Math.min(RELEASE_GRACE_MS, RELEASE_GRACE_MAX_FRACTION * noteDurationMs)`
+  The two fraction caps sum to < 1, so a positive scored core always remains even
+  for the shortest notes. Notes ≥ 500 ms keep the full 200 ms + 150 ms absolute
+  grace. Because coverage shrinks the window from both ends, this is strictly
+  forgiving: it can only raise a child's score, never lower it. Melody sing-pass
   scoring windows shift by SCORING_LATENCY_MS (140 ms) for pitch-detection
   alignment only; bars, tones, count-ins, highway timing, and the listen pass
   remain authored-time. Latency remains absolute at every speed.

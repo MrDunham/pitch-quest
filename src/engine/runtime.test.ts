@@ -117,7 +117,7 @@ describe("Melody runtime songbook cache", () => {
     loadMelodyRuntime(LYRIC_NOTE, "letters", 1000 / 1.5);
     expect(runtime.melody.beatPx).toBeCloseTo(PX_PER_SEC / 1.5);
     expect(runtime.melody.bars[0]).toMatchObject({ lyric: "Hi", lyricPassed: false });
-    expect(runtime.melody.bars[0].eligibleDurationMs).toBeCloseTo(72);
+    expect(runtime.melody.bars[0].eligibleDurationMs).toBeCloseTo(30);
     const firstBar = runtime.melody.bars[0];
     loadMelodyRuntime(LYRIC_NOTE, "letters", 1000 / 1.5);
     expect(runtime.melody.bars[0]).toBe(firstBar);
@@ -164,6 +164,7 @@ describe("Melody runtime songbook cache", () => {
     expect(state.phase).toBe("singPass");
     if (state.phase !== "singPass") return;
     const passOriginMs = state.passOriginMs;
+    const deadlineMs = state.endsAtMs; // breath grace ends each note's window before the pass deadline
     resetMelodyRuntime();
     loadMelodyRuntime(itsy, "letters", state.beatMs);
 
@@ -174,9 +175,14 @@ describe("Melody runtime songbook cache", () => {
       projectMelodyRuntime(state, eligibleStartMs, true, "letters");
       const target = runtime.melody.reactiveTargetMidi;
       expect(target).toBe(itsy.notes[i].midi);
-      state = stepMelody(state, { type: "TICK", gameTimeMs: eligibleStartMs, sungMidi: target, octaveAgnostic: true });
-      state = stepMelody(state, { type: "TICK", gameTimeMs: eligibleEndMs, sungMidi: null, octaveAgnostic: true });
+      // Sing a hair past each end of the eligible core (still inside the note's grace
+      // padding) so the banked run fully covers it regardless of sub-ms float drift
+      // between cached bar offsets and the reducer's own window.
+      state = stepMelody(state, { type: "TICK", gameTimeMs: eligibleStartMs - 15, sungMidi: target, octaveAgnostic: true });
+      state = stepMelody(state, { type: "TICK", gameTimeMs: eligibleEndMs + 15, sungMidi: null, octaveAgnostic: true });
     }
+    // The frame loop keeps ticking to the pass deadline after the last note's breath zone.
+    state = stepMelody(state, { type: "TICK", gameTimeMs: deadlineMs, sungMidi: null, octaveAgnostic: true });
 
     expect(state.phase).toBe("results");
     if (state.phase === "results") {

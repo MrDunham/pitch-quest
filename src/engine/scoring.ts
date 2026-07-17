@@ -7,6 +7,8 @@ import {
   MELODY_STAR_3_COVERAGE,
   ONSET_GRACE_MS,
   ONSET_GRACE_MAX_FRACTION,
+  RELEASE_GRACE_MS,
+  RELEASE_GRACE_MAX_FRACTION,
   SCORING_LATENCY_MS,
 } from "../config";
 import type { ExerciseNote } from "../exercises/types";
@@ -30,7 +32,13 @@ export function noteWindowMs(note: ExerciseNote, leadInBeats: number, beatMs: nu
 export function eligibleWindowMs(authoredStartMs: number, authoredEndMs: number): NoteWindow {
   const startMs = authoredStartMs + SCORING_LATENCY_MS;
   const endMs = Math.max(startMs, authoredEndMs + SCORING_LATENCY_MS);
-  return { startMs, endMs, eligibleStartMs: startMs + onsetGraceForDurationMs(endMs - startMs), eligibleEndMs: endMs };
+  const windowMs = endMs - startMs;
+  return {
+    startMs,
+    endMs,
+    eligibleStartMs: startMs + onsetGraceForDurationMs(windowMs),
+    eligibleEndMs: endMs - releaseGraceForDurationMs(windowMs),
+  };
 }
 
 function safeDuration(durationMs: number): number {
@@ -42,9 +50,15 @@ export function onsetGraceForDurationMs(durationMs: number): number {
   return Math.min(ONSET_GRACE_MS, ONSET_GRACE_MAX_FRACTION * safeDurationMs);
 }
 
+/** Unscored "breath" tail. Fraction cap plus the onset cap always leave a positive scored core. */
+export function releaseGraceForDurationMs(durationMs: number): number {
+  const safeDurationMs = safeDuration(durationMs);
+  return Math.min(RELEASE_GRACE_MS, RELEASE_GRACE_MAX_FRACTION * safeDurationMs);
+}
+
 export function eligibleDurationForDurationMs(durationMs: number): number {
   const safeDurationMs = safeDuration(durationMs);
-  return Math.max(0, safeDurationMs - onsetGraceForDurationMs(safeDurationMs));
+  return Math.max(0, safeDurationMs - onsetGraceForDurationMs(safeDurationMs) - releaseGraceForDurationMs(safeDurationMs));
 }
 
 export function eligibleDurationMs(window: Pick<NoteWindow, "eligibleStartMs" | "eligibleEndMs">): number {

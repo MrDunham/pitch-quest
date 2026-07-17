@@ -10,7 +10,7 @@ import {
 import { centsOffFolded, noteLabel, noteName, type NoteStyle } from "../pitch/math";
 import { currentEchoTarget, effectiveHeldMs, type EchoState } from "./echoEngine";
 import { currentMelodyNoteIndex, currentMelodyScoringNoteIndex, type MelodyState } from "./melodyEngine";
-import { eligibleDurationForDurationMs, medalForCoverage, onsetGraceForDurationMs, type MelodyMedal } from "./scoring";
+import { eligibleDurationForDurationMs, medalForCoverage, onsetGraceForDurationMs, releaseGraceForDurationMs, type MelodyMedal } from "./scoring";
 import type { Exercise } from "../exercises/types";
 import { deviceSession } from "../platform/deviceSession";
 import { resetFrameBookkeeping } from "./clock";
@@ -209,7 +209,7 @@ export function loadMelodyRuntime(exercise: Exercise, noteStyle: NoteStyle, beat
     const authoredStartOffsetMs = (exercise.leadInBeats + note.startBeat) * beatMs;
     const durationMs = note.durationBeats * beatMs;
     bar.eligibleStartOffsetMs = authoredStartOffsetMs + SCORING_LATENCY_MS + onsetGraceForDurationMs(durationMs);
-    bar.eligibleEndOffsetMs = authoredStartOffsetMs + durationMs + SCORING_LATENCY_MS;
+    bar.eligibleEndOffsetMs = authoredStartOffsetMs + durationMs + SCORING_LATENCY_MS - releaseGraceForDurationMs(durationMs);
     bar.eligibleDurationMs = eligibleDurationForDurationMs(durationMs);
     if (note.midi < minMidi) minMidi = note.midi;
     if (note.midi > maxMidi) maxMidi = note.midi;

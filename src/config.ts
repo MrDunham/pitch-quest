@@ -22,7 +22,12 @@ export const HINT_MAX_CENTS = 300; // …min < |err| ≤ max…
 export const HINT_DIRECTION_MAX_RAW_CENTS = 600; // raw pitch must be this close before an up/down hint is safe
 export const HINT_PERSIST_MS = 400; // …and it has persisted this long
 export const ONSET_GRACE_MS = 200; // first ms of every note is never scored
-export const ONSET_GRACE_MAX_FRACTION = 0.4;
+export const ONSET_GRACE_MAX_FRACTION = 0.4; // short notes: cap onset grace at this share of the note
+// Trailing "breath zone": the last ms of every note is never scored either, so a
+// child can taper off early to catch a breath before the next note without losing
+// coverage. Symmetric to onset grace — only the middle of each note is scored.
+export const RELEASE_GRACE_MS = 150;
+export const RELEASE_GRACE_MAX_FRACTION = 0.35; // onset+release caps stay < 1 → a positive scored core always remains
 // Melody sing-pass scoring alignment only; never moves bars, tones, count-ins, or highway timing.
 export const SCORING_LATENCY_MS = 140;
 // Keep Echo and Playground demos feeling like a person finding the note.
