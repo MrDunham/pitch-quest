@@ -2,7 +2,7 @@ import type { FakeBehavior, FakeOptions } from "./pitch/FakePitchSource";
 import { FakePitchSource } from "./pitch/FakePitchSource";
 import type { PitchSource } from "./pitch/PitchSource";
 import { SynthPitchSource } from "./pitch/SynthPitchSource";
-import { MELODY_WOBBLY_DRIFT_CENTS, MELODY_WOBBLY_DRIFT_HZ } from "./config";
+import { DEFAULT_SONG_SPEED, MELODY_WOBBLY_DRIFT_CENTS, MELODY_WOBBLY_DRIFT_HZ, SONG_SPEED_VALUES, type SongSpeed } from "./config";
 
 export type DemoMode = FakeBehavior | "synth";
 export type DemoExperience = "playground" | "echo" | "melody" | "tuner" | "settings";
@@ -13,6 +13,8 @@ export interface DemoConfig {
   behavior: DemoMode | null;
   options?: FakeOptions;
   debug: boolean;
+  songId?: string;
+  songSpeed?: SongSpeed;
 }
 
 const BEHAVIORS: readonly FakeBehavior[] = [
@@ -41,12 +43,25 @@ export function parseDemoParams(search: string = window.location.search): DemoCo
   if (raw === "settings") return { experience: "settings", behavior: null, debug };
   if (raw === "synth") return { experience: tuner ? "tuner" : "playground", behavior: "synth", debug };
   if (raw === "melody-perfect" || raw === "melody-wobbly" || raw === "melody-octaveUp") {
-    return {
+    const result: DemoConfig = {
       experience: tuner ? "tuner" : "melody",
       behavior: raw === "melody-octaveUp" ? "octaveUp" : "perfect",
-      options: raw === "melody-wobbly" ? { jitterCents: 0, vibratoCents: MELODY_WOBBLY_DRIFT_CENTS, vibratoHz: MELODY_WOBBLY_DRIFT_HZ } : undefined,
+      options: raw === "melody-wobbly"
+        ? { onsetDelayMs: 0, jitterCents: 0, vibratoCents: MELODY_WOBBLY_DRIFT_CENTS, vibratoHz: MELODY_WOBBLY_DRIFT_HZ }
+        : { onsetDelayMs: 0 },
       debug,
     };
+    if (!tuner) {
+      const songId = params.get("song");
+      if (songId) result.songId = songId;
+      const speedText = params.get("speed");
+      if (speedText != null) {
+        const speed = SONG_SPEED_VALUES.find((value) => String(value) === speedText);
+        if (speed == null) { console.warn(`[demo] unsupported song speed "${speedText}" — using ${DEFAULT_SONG_SPEED}`); result.songSpeed = DEFAULT_SONG_SPEED; }
+        else result.songSpeed = speed;
+      }
+    }
+    return result;
   }
   if (raw.startsWith("melody-")) {
     console.warn(`[demo] unknown demo "${raw}" — falling back to "melody-perfect"`);

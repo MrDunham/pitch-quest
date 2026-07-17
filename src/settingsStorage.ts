@@ -1,6 +1,6 @@
 import {
   RANGE_CLAMP_MAX_MIDI, RANGE_CLAMP_MIN_MIDI, RANGE_MIN_SPAN_SEMITONES,
-  STORAGE_KEY, TONE_VOLUME_MAX, TONE_VOLUME_MIN,
+  SONG_SPEED_VALUES, STORAGE_KEY, TONE_VOLUME_MAX, TONE_VOLUME_MIN,
 } from "./config";
 import type { Settings } from "./store";
 
@@ -17,6 +17,7 @@ function valid(value: unknown): value is Settings {
     typeof s.rangeMinMidi === "number" && Number.isFinite(s.rangeMinMidi) && Number.isInteger(s.rangeMinMidi) &&
     typeof s.rangeMaxMidi === "number" && Number.isFinite(s.rangeMaxMidi) && Number.isInteger(s.rangeMaxMidi) &&
     typeof s.toneVolume === "number" && Number.isFinite(s.toneVolume) &&
+    SONG_SPEED_VALUES.some((speed) => s.songSpeed === speed) &&
     s.rangeMinMidi >= RANGE_CLAMP_MIN_MIDI && s.rangeMaxMidi <= RANGE_CLAMP_MAX_MIDI &&
     s.rangeMaxMidi - s.rangeMinMidi >= RANGE_MIN_SPAN_SEMITONES &&
     s.toneVolume >= TONE_VOLUME_MIN && s.toneVolume <= TONE_VOLUME_MAX;

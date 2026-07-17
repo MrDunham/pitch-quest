@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STORAGE_KEY } from "./config";
+import { SONG_SPEED_VALUES, STORAGE_KEY } from "./config";
 import { DEFAULT_SETTINGS, type Settings } from "./store";
 import { loadSettings, saveSettings } from "./settingsStorage";
 
@@ -24,6 +24,17 @@ describe("settings storage", () => {
     expect(loadSettings(DEFAULT_SETTINGS, storage)).toEqual(valid);
     expect(() => saveSettings(valid, fake(null, true))).not.toThrow();
     expect(STORAGE_KEY).toBe("voicetrainer:v1");
+  });
+  it("requires one exact configured song speed and never partially hydrates", () => {
+    expect(DEFAULT_SETTINGS.songSpeed).toBe(1);
+    for (const songSpeed of SONG_SPEED_VALUES) {
+      const storage = fake(JSON.stringify({ ...valid, songSpeed }));
+      expect(loadSettings(DEFAULT_SETTINGS, storage)).toMatchObject({ ...valid, songSpeed });
+    }
+    for (const songSpeed of [undefined, "1", 0, 0.8, 1.5001, Number.NaN, Infinity]) {
+      const storage = fake(JSON.stringify({ ...valid, songSpeed }));
+      expect(loadSettings(DEFAULT_SETTINGS, storage)).toEqual(DEFAULT_SETTINGS);
+    }
   });
   it("falls back when reading the global storage getter throws", () => {
     const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");

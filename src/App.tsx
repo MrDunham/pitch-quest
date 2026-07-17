@@ -14,24 +14,34 @@ import { Melody } from "./screens/Melody";
 import { Results } from "./screens/Results";
 import { Settings } from "./screens/Settings";
 import { BUILTIN_EXERCISES } from "./exercises/builtins";
+import { BUILTIN_SONGS } from "./exercises/songs";
 import type { Exercise } from "./exercises/types";
 import type { MelodyResult } from "./engine/melodyEngine";
 import { transposeToRange } from "./engine/transpose";
-import { KID_RANGE } from "./config";
+import { DEFAULT_SONG_SPEED, KID_RANGE, type SongSpeed } from "./config";
+import { loadCustomSongs } from "./exercises/customSongs";
 import { useStore } from "./store";
 import { deviceSession } from "./platform/deviceSession";
 import { ResumeOverlay } from "./screens/ResumeOverlay";
 
 type Screen = "home" | "playground" | "echo" | "tuner" | "micgate" | "songs" | "melody" | "results" | "settings";
 
-export function initialExerciseForDemo(demo: Pick<DemoConfig, "experience">): Exercise {
-  return demo.experience === "melody"
-    ? BUILTIN_EXERCISES.find((exercise) => exercise.id === "twinkle-a") ?? BUILTIN_EXERCISES[0]
-    : BUILTIN_EXERCISES[0];
+export function resolveExercise(id: string | undefined, customSongs: readonly Exercise[] = []): Exercise {
+  const fallback = BUILTIN_SONGS.find((exercise) => exercise.id === "twinkle-star") ?? BUILTIN_EXERCISES[0];
+  if (!id) return fallback;
+  return BUILTIN_EXERCISES.find((exercise) => exercise.id === id) ?? BUILTIN_SONGS.find((exercise) => exercise.id === id) ?? customSongs.find((exercise) => exercise.id === id) ?? fallback;
+}
+
+export function initialExerciseForDemo(demo: Pick<DemoConfig, "experience" | "songId">, customSongs: readonly Exercise[] = []): Exercise {
+  return demo.experience === "melody" ? resolveExercise(demo.songId, customSongs) : BUILTIN_EXERCISES[0];
 }
 
 export function singerRangeForDemo(demo: Pick<DemoConfig, "experience">, settings: { minMidi: number; maxMidi: number }) {
   return demo.experience === "melody" || demo.experience === "echo" || demo.experience === "playground" ? KID_RANGE : settings;
+}
+
+export function effectiveSongSpeed(demo: Pick<DemoConfig, "experience" | "songSpeed">, persistedSpeed: SongSpeed): SongSpeed {
+  return demo.experience === "melody" ? demo.songSpeed ?? DEFAULT_SONG_SPEED : persistedSpeed;
 }
 
 export default function App() {
@@ -45,13 +55,14 @@ export default function App() {
     demo.experience === "settings" ? "settings" : demo.experience === "tuner" ? "tuner" : demo.experience === "echo" ? "echo" : demo.experience === "melody" ? "melody" : demo.experience === "playground" ? "playground" : "home",
   );
   const [micError, setMicError] = useState<MicErrorKind>("other");
-  const [selectedExercise, setSelectedExercise] = useState<Exercise>(() => initialExerciseForDemo(demo));
+  const [selectedExercise, setSelectedExercise] = useState<Exercise>(() => initialExerciseForDemo(demo, loadCustomSongs()));
   const [result, setResult] = useState<MelodyResult | null>(null);
   const [melodyRun, setMelodyRun] = useState(0);
   const [audioInterrupted, setAudioInterrupted] = useState(deviceSession.snapshot.interrupted);
   // Demos deliberately stay Kid-range deterministic, independent of persisted settings.
   const singerRange = singerRangeForDemo(demo, { minMidi: settings.rangeMinMidi, maxMidi: settings.rangeMaxMidi });
   const playableExercise = useMemo(() => transposeToRange(selectedExercise, singerRange), [selectedExercise, singerRange.minMidi, singerRange.maxMidi]);
+  const effectiveSpeed = effectiveSongSpeed(demo, settings.songSpeed);
 
   function stopOwnedSource(): void {
     sourceGeneration.current++;
@@ -124,7 +135,11 @@ export default function App() {
     stopPitchSource();
     tonePlayerRef.current.close();
     const src = requestedDestination.current === "echo" || requestedDestination.current === "melody"
-      ? createPitchSource("perfect", requestedDestination.current === "melody" ? getMelodyTargetMidi : getEchoTargetMidi)
+      ? createPitchSource(
+        "perfect",
+        requestedDestination.current === "melody" ? getMelodyTargetMidi : getEchoTargetMidi,
+        requestedDestination.current === "melody" ? { onsetDelayMs: 0 } : undefined,
+      )
       : createPitchSource("sweep");
     sourceRef.current = src;
     setPitchSource(src);
@@ -173,7 +188,7 @@ export default function App() {
   } else if (screen === "songs") {
     screenNode = <Songs onExit={goHome} onSelect={selectExercise} />;
   } else if (screen === "melody") {
-    screenNode = <Melody key={melodyRun} exercise={playableExercise} getSource={() => sourceRef.current} player={tonePlayerRef.current} autoBegin={demo.experience === "melody"} onExit={goHome} onComplete={(nextResult) => { setResult(nextResult); setScreen("results"); }} />;
+    screenNode = <Melody key={`${melodyRun}-${playableExercise.id}-${effectiveSpeed}`} exercise={playableExercise} speed={effectiveSpeed} getSource={() => sourceRef.current} player={tonePlayerRef.current} autoBegin={demo.experience === "melody"} onExit={goHome} onComplete={(nextResult) => { setResult(nextResult); setScreen("results"); }} />;
   } else if (screen === "results" && result) {
     screenNode = <Results result={result} exercise={playableExercise} onAgain={() => { setMelodyRun((run) => run + 1); setScreen("melody"); }} onPickAnother={() => setScreen("songs")} />;
   } else {

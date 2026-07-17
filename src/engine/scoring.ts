@@ -6,6 +6,7 @@ import {
   MELODY_STAR_2_COVERAGE,
   MELODY_STAR_3_COVERAGE,
   ONSET_GRACE_MS,
+  ONSET_GRACE_MAX_FRACTION,
   SCORING_LATENCY_MS,
 } from "../config";
 import type { ExerciseNote } from "../exercises/types";
@@ -28,12 +29,26 @@ export function noteWindowMs(note: ExerciseNote, leadInBeats: number, beatMs: nu
 
 export function eligibleWindowMs(authoredStartMs: number, authoredEndMs: number): NoteWindow {
   const startMs = authoredStartMs + SCORING_LATENCY_MS;
-  const endMs = authoredEndMs + SCORING_LATENCY_MS;
-  return { startMs, endMs, eligibleStartMs: Math.min(endMs, startMs + ONSET_GRACE_MS), eligibleEndMs: endMs };
+  const endMs = Math.max(startMs, authoredEndMs + SCORING_LATENCY_MS);
+  return { startMs, endMs, eligibleStartMs: startMs + onsetGraceForDurationMs(endMs - startMs), eligibleEndMs: endMs };
+}
+
+function safeDuration(durationMs: number): number {
+  return Number.isFinite(durationMs) ? Math.max(0, durationMs) : 0;
+}
+
+export function onsetGraceForDurationMs(durationMs: number): number {
+  const safeDurationMs = safeDuration(durationMs);
+  return Math.min(ONSET_GRACE_MS, ONSET_GRACE_MAX_FRACTION * safeDurationMs);
+}
+
+export function eligibleDurationForDurationMs(durationMs: number): number {
+  const safeDurationMs = safeDuration(durationMs);
+  return Math.max(0, safeDurationMs - onsetGraceForDurationMs(safeDurationMs));
 }
 
 export function eligibleDurationMs(window: Pick<NoteWindow, "eligibleStartMs" | "eligibleEndMs">): number {
-  return Math.max(0, window.eligibleEndMs - window.eligibleStartMs);
+  return safeDuration(window.eligibleEndMs - window.eligibleStartMs);
 }
 
 export function overlapMs(runStartMs: number, runEndMs: number, windowStartMs: number, windowEndMs: number): number {

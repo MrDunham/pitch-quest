@@ -13,9 +13,19 @@ describe("demo routing", () => {
   });
 
   it("routes deterministic Melody demos to Twinkle's Melody experience", () => {
-    expect(parseDemoParams("?demo=melody-perfect")).toEqual({ experience: "melody", behavior: "perfect", options: undefined, debug: false });
-    expect(parseDemoParams("?demo=melody-wobbly")).toMatchObject({ experience: "melody", behavior: "perfect", options: { jitterCents: 0, vibratoCents: 80, vibratoHz: 0.3 } });
-    expect(parseDemoParams("?demo=melody-octaveUp")).toEqual({ experience: "melody", behavior: "octaveUp", options: undefined, debug: false });
+    expect(parseDemoParams("?demo=melody-perfect")).toEqual({ experience: "melody", behavior: "perfect", options: { onsetDelayMs: 0 }, debug: false });
+    expect(parseDemoParams("?demo=melody-wobbly")).toMatchObject({ experience: "melody", behavior: "perfect", options: { onsetDelayMs: 0, jitterCents: 0, vibratoCents: 80, vibratoHz: 0.3 } });
+    expect(parseDemoParams("?demo=melody-octaveUp")).toEqual({ experience: "melody", behavior: "octaveUp", options: { onsetDelayMs: 0 }, debug: false });
+  });
+
+  it("adds song and speed only to valid Melody demo parameters", () => {
+    expect(parseDemoParams("?demo=melody-perfect&song=itsy-bitsy-spider&speed=0.5")).toMatchObject({ experience: "melody", songId: "itsy-bitsy-spider", songSpeed: 0.5 });
+    expect(parseDemoParams("?speed=1.5&demo=melody-wobbly&song=five-steps")).toMatchObject({ experience: "melody", songId: "five-steps", songSpeed: 1.5 });
+    expect(parseDemoParams("?demo=melody-perfect")).toEqual({ experience: "melody", behavior: "perfect", options: { onsetDelayMs: 0 }, debug: false });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(parseDemoParams("?demo=melody-perfect&speed=0.8")).toMatchObject({ songSpeed: 1 });
+    warn.mockRestore();
+    expect(parseDemoParams("?demo=echo-perfect&song=itsy-bitsy-spider&speed=1.5")).toEqual({ experience: "echo", behavior: "perfect", debug: false });
   });
 
   it("preserves normal, debug, unknown-demo, and tuner override behavior", () => {

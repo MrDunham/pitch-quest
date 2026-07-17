@@ -1,4 +1,5 @@
 import type { PitchReading, PitchSource } from "./PitchSource";
+import { FAKE_ONSET_DELAY_MS } from "../config";
 
 export type FakeBehavior =
   | "sweep" // A3 → A4 glide over 8 s, 2 s of silence, repeat
@@ -76,7 +77,7 @@ export class FakePitchSource implements PitchSource {
           this.targetChangedAt = nowMs;
         }
         const since = nowMs - this.targetChangedAt;
-        if (since < (this.opts.onsetDelayMs ?? 250)) return null;
+        if (since < (this.opts.onsetDelayMs ?? FAKE_ONSET_DELAY_MS)) return null;
         switch (this.behavior) {
           case "flat80":
             return target - 0.8;

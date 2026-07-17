@@ -31,7 +31,14 @@ import {
   MELODY_BAR_PASSED_ALPHA,
   MELODY_BAR_RADIUS_PX,
   MELODY_BAR_UPCOMING_ALPHA,
+  MELODY_LYRIC_ACTIVE_ALPHA,
+  MELODY_LYRIC_ACTIVE_FONT,
+  MELODY_LYRIC_FONT,
+  MELODY_LYRIC_OFFSET_PX,
+  MELODY_LYRIC_PASSED_ALPHA,
+  MELODY_LYRIC_UPCOMING_ALPHA,
   NOW_X_FRAC,
+  CUSTOM_SONG_MAX_NOTES,
   OCTAVE_INDICATOR_BORDER_PX,
   OCTAVE_INDICATOR_ECHO_TOP_PX,
   OCTAVE_INDICATOR_FONT,
@@ -93,6 +100,8 @@ export class HighwayRenderer {
   private singerMinMidi = 60;
   private singerMaxMidi = 72;
   private noteStyle: NoteStyle = "letters";
+  private readonly lyricWidth = new Float32Array(CUSTOM_SONG_MAX_NOTES);
+  private readonly lyricActiveWidth = new Float32Array(CUSTOM_SONG_MAX_NOTES);
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -388,6 +397,7 @@ export class HighwayRenderer {
         this.usingMelodyBounds = true;
         this.melodyRangeToken = melody.rangeToken;
         this.applyBounds(melody.minMidi, melody.maxMidi);
+        this.measureMelodyLyrics(melody);
       }
     } else if (this.usingMelodyBounds) {
       this.usingMelodyBounds = false;
@@ -401,39 +411,67 @@ export class HighwayRenderer {
       const bar = melody.bars[i];
       const x = this.nowX + bar.startOffsetPx + melody.scrollOffsetPx;
       const width = bar.widthPx;
-      if (x + width < 0 || x > this.width) continue;
       const laneHeight = Math.abs(midiToHighwayY(bar.midi + 1, this.bounds) - midiToHighwayY(bar.midi, this.bounds));
       const height = laneHeight * MELODY_BAR_HEIGHT_RATIO;
       const y = midiToHighwayY(bar.midi, this.bounds) - height / 2;
-      ctx.globalAlpha = bar.passed ? MELODY_BAR_PASSED_ALPHA : MELODY_BAR_UPCOMING_ALPHA;
-      ctx.fillStyle = COLORS.target;
-      ctx.beginPath();
-      ctx.roundRect(x, y, width, height, MELODY_BAR_RADIUS_PX);
-      ctx.fill();
-      const fullListen = bar.listenLit ? 1 : 0;
-      const fill = Math.min(1, Math.max(0, Math.max(bar.fill01, fullListen)));
-      if (fill > 0) {
-        if (bar.active) {
-          ctx.shadowColor = COLORS.targetHit;
-          ctx.shadowBlur = MELODY_BAR_ACTIVE_GLOW_PX;
-        }
-        ctx.save();
+      const barVisible = x + width >= 0 && x <= this.width;
+      const lyricActive = bar.listenLit || bar.active;
+      const lyricWidth = lyricActive ? this.lyricActiveWidth[i] : this.lyricWidth[i];
+      const lyricCenter = x + width / 2;
+      const lyricVisible = bar.lyric !== "" && lyricCenter + lyricWidth / 2 >= 0 && lyricCenter - lyricWidth / 2 <= this.width;
+      if (!barVisible && !lyricVisible) continue;
+      if (barVisible) {
+        ctx.globalAlpha = bar.passed ? MELODY_BAR_PASSED_ALPHA : MELODY_BAR_UPCOMING_ALPHA;
+        ctx.fillStyle = COLORS.target;
         ctx.beginPath();
         ctx.roundRect(x, y, width, height, MELODY_BAR_RADIUS_PX);
-        ctx.clip();
-        ctx.fillStyle = bar.listenLit || bar.active || bar.medal === "gold" ? COLORS.targetHit : bar.medal === "silver" ? COLORS.targetSilver : COLORS.targetNeutralFill;
-        ctx.fillRect(x, y, width * fill, height);
-        ctx.restore();
-        ctx.shadowBlur = 0;
+        ctx.fill();
+        const fullListen = bar.listenLit ? 1 : 0;
+        const fill = Math.min(1, Math.max(0, Math.max(bar.fill01, fullListen)));
+        if (fill > 0) {
+          if (bar.active) {
+            ctx.shadowColor = COLORS.targetHit;
+            ctx.shadowBlur = MELODY_BAR_ACTIVE_GLOW_PX;
+          }
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(x, y, width, height, MELODY_BAR_RADIUS_PX);
+          ctx.clip();
+          ctx.fillStyle = bar.listenLit || bar.active || bar.medal === "gold" ? COLORS.targetHit : bar.medal === "silver" ? COLORS.targetSilver : COLORS.targetNeutralFill;
+          ctx.fillRect(x, y, width * fill, height);
+          ctx.restore();
+          ctx.shadowBlur = 0;
+        }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = COLORS.text;
+        ctx.font = HIGHWAY_GRID_FONT;
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "center";
+        ctx.fillText(bar.label, x + width / 2, y + height / 2);
+        ctx.textAlign = "start";
       }
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = COLORS.text;
-      ctx.font = HIGHWAY_GRID_FONT;
-      ctx.textBaseline = "middle";
+      if (!lyricVisible) continue;
+      ctx.save();
+      ctx.globalAlpha = lyricActive ? MELODY_LYRIC_ACTIVE_ALPHA : bar.lyricPassed ? MELODY_LYRIC_PASSED_ALPHA : MELODY_LYRIC_UPCOMING_ALPHA;
+      ctx.fillStyle = lyricActive ? COLORS.glow : COLORS.muted;
+      ctx.font = lyricActive ? MELODY_LYRIC_ACTIVE_FONT : MELODY_LYRIC_FONT;
       ctx.textAlign = "center";
-      ctx.fillText(bar.label, x + width / 2, y + height / 2);
-      ctx.textAlign = "start";
+      ctx.textBaseline = "top";
+      ctx.shadowBlur = 0;
+      ctx.fillText(bar.lyric, lyricCenter, y + height / 2 + MELODY_LYRIC_OFFSET_PX);
+      ctx.restore();
     }
+  }
+
+  /** Text metrics only change when the runtime's exercise/style/speed token changes. */
+  private measureMelodyLyrics(melody: Readonly<MelodyRuntimeSnapshot>): void {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.font = MELODY_LYRIC_FONT;
+    for (let i = 0; i < melody.barCount; i++) this.lyricWidth[i] = melody.bars[i].lyric === "" ? 0 : ctx.measureText(melody.bars[i].lyric).width;
+    ctx.font = MELODY_LYRIC_ACTIVE_FONT;
+    for (let i = 0; i < melody.barCount; i++) this.lyricActiveWidth[i] = melody.bars[i].lyric === "" ? 0 : ctx.measureText(melody.bars[i].lyric).width;
+    ctx.restore();
   }
 
   private drawRawNoteIndicator(snapshot: Readonly<RuntimeSnapshot>): void {
